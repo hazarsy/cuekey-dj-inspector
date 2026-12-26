@@ -6,6 +6,16 @@ All notable changes to CueKey are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.10.1] - 2026-12-26
+
+### Fixed
+- Windows: the console window closed immediately after launch. `start_windows.bat` had unescaped `)` characters inside `IF (...)` blocks, which cmd.exe treats as the end of the block and aborts on.
+- Windows: `install_windows.ps1` never ran on Windows PowerShell 5.1. A UTF-8 em dash in a BOM-less file was decoded with the ANSI code page into a closing quote, so the whole script failed to parse and no Python environment was created.
+- Windows: the Microsoft Store `python` alias is no longer mistaken for an installed Python.
+- Windows: a failed setup is now reported by the installer and logged to `kurulum.log`; the launcher repairs an incomplete environment on the next start.
+- Windows: uninstalling only removes CueKey's own files instead of the whole chosen folder.
+- The browser is opened once the server answers rather than after a fixed delay.
+
 ## [0.9.3] - 2026-08-04
 
 ### Fixed

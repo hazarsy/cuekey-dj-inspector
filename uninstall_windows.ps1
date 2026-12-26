@@ -53,9 +53,19 @@ if ($RemoveCache) {
     }
 }
 
-# 4. Uygulama klasorunu guvenli sekilde sil (betik kendini kapatirken cmd arka planda temizler)
+# 4. Uygulama dosyalarini sil
 if ($InstallDir -and (Test-Path $InstallDir)) {
-    Start-Process -FilePath "cmd.exe" -ArgumentList "/c ping 127.0.0.1 -n 3 >nul & rmdir /s /q `"$InstallDir`"" -WindowStyle Hidden
+    # Yalnizca programin kendi dosyalari silinir; kullanici var olan bir klasoru
+    # sectiyse icindeki diger dosyalara dokunulmaz.
+    Set-Location $env:TEMP
+    [Environment]::CurrentDirectory = $env:TEMP
+    foreach ($name in ".venv", "src\cuekey", "pyproject.toml", "README.md", "LICENSE", "kurulum.log", "start_windows.bat", "install_windows.ps1", "uninstall_windows.ps1") {
+        $target = Join-Path $InstallDir $name
+        if (Test-Path -LiteralPath $target) { Remove-Item -LiteralPath $target -Recurse -Force }
+    }
+    foreach ($dir in (Join-Path $InstallDir "src"), $InstallDir) {
+        if ((Test-Path -LiteralPath $dir) -and -not (Get-ChildItem -LiteralPath $dir -Force)) { Remove-Item -LiteralPath $dir -Force }
+    }
 }
 
 Write-Host ""

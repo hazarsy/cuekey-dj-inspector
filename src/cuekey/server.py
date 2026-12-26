@@ -16,6 +16,7 @@ import mimetypes
 import os
 import re
 import shutil
+import socket
 import sys
 import threading
 import time
@@ -721,7 +722,15 @@ def run_server(host: str = "127.0.0.1", port: int = 8765, open_browser: bool = T
     if open_browser:
 
         def _open_browser() -> None:
-            time.sleep(0.8)
+            # First launch can take a while (cold disk, antivirus scan), so wait
+            # until the port really answers instead of showing an error page.
+            deadline = time.monotonic() + 60.0
+            while time.monotonic() < deadline:
+                try:
+                    with socket.create_connection((browser_host, port), timeout=1.0):
+                        break
+                except OSError:
+                    time.sleep(0.2)
             try:
                 import webbrowser
 

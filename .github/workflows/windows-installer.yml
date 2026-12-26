@@ -33,6 +33,26 @@ jobs:
         run: |
           & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" "packaging\cuekey_setup.iss"
 
+      - name: Smoke test - install silently, launch, and query the app
+        shell: pwsh
+        timeout-minutes: 15
+        run: |
+          $setup = Get-ChildItem packaging\dist\CueKeyDJInspector-Setup-*.exe | Select-Object -First 1
+          $dir = "$env:RUNNER_TEMP\CueKey DJ Inspector"
+          Start-Process $setup.FullName -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/TASKS=""',"/DIR=`"$dir`"" -Wait
+          Get-Content "$dir\kurulum.log" -Tail 15
+          if (-not (Test-Path "$dir\.venv\cuekey-ready.txt")) { throw "Python environment was not created" }
+          $app = Start-Process cmd.exe -ArgumentList '/c','start_windows.bat' -WorkingDirectory $dir -PassThru
+          $info = $null
+          foreach ($i in 1..60) {
+            Start-Sleep -Seconds 2
+            try { $info = Invoke-RestMethod http://127.0.0.1:8765/api/info; break } catch {}
+          }
+          taskkill /T /F /PID $app.Id | Out-Null
+          if (-not $info) { throw "start_windows.bat did not bring the app up" }
+          Write-Host "App is up, version $($info.version)"
+          exit 0
+
       - name: Upload Setup.exe artifact
         uses: actions/upload-artifact@v4
         with:

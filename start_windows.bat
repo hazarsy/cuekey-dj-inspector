@@ -1,54 +1,54 @@
 @echo off
-setlocal
+rem Bu dosya bilerek yalnizca ASCII karakter kullanir ve parantezli IF bloklari
+rem icermez: cmd.exe blok icindeki bir ECHO metninde gecen ")" karakterini blogun
+rem sonu sayar ve pencere hata gosteremeden kapanir.
+setlocal EnableExtensions DisableDelayedExpansion
 chcp 65001 >nul
-title CueKey DJ Inspector — Parca ve Loop Denetleyici
+title CueKey DJ Inspector
+cd /d "%~dp0"
+
+set "VENV_PY=%~dp0.venv\Scripts\python.exe"
+set "READY=%~dp0.venv\cuekey-ready.txt"
+set "PYTHONHOME="
+set "PYTHONPATH=%~dp0src"
+set "PATH=%PATH%;%LOCALAPPDATA%\Microsoft\WinGet\Links"
 
 echo ========================================================
-echo   CueKey DJ Inspector (Windows Yerel Baslatici)
+echo   CueKey DJ Inspector - Windows
 echo ========================================================
 echo.
 
-where python >nul 2>nul
-if %ERRORLEVEL% NEQ 0 (
-    echo [HATA] Python bulunamadi!
-    echo Lutfen Python 3.11 veya uzerini yukleyin: https://www.python.org/downloads/
-    echo Kurulum sirasinda "Add Python to PATH" kutusunu isaretlemeyi unutmayin.
-    pause
-    exit /b 1
-)
+if not exist "%READY%" goto INSTALL
+"%VENV_PY%" -c "import fastapi, uvicorn, soundfile" >nul 2>nul
+if errorlevel 1 goto INSTALL
+goto START
 
+:INSTALL
+echo Gerekli bilesenler hazirlaniyor. Ilk seferde birkac dakika surebilir,
+echo internet baglantisi gerekir. Lutfen bu pencereyi kapatmayin.
+echo.
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0install_windows.ps1" -InstallDir "%~dp0." -NoLaunch -SkipShortcuts -SkipRegistry
+if not exist "%READY%" goto INSTALL_FAILED
+
+:START
 where ffmpeg >nul 2>nul
-if %ERRORLEVEL% NEQ 0 (
-    echo [UYARI] FFmpeg PATH uzerinde bulunamadi.
-    echo WAV / FLAC / AIFF dosyalari dogrudan calisir; ancak MP3 / M4A analizi ve
-    echo 320 CBR donusumu icin PowerShell veya CMD uzerinde su komutu calistirmaniz onerilir:
-    echo     winget install Gyan.FFmpeg
-    echo.
-)
-
-if not exist ".venv\Scripts\python.exe" (
-    echo [1/2] Sanal ortam (.venv) olusturuluyor...
-    python -m venv .venv
-    if %ERRORLEVEL% NEQ 0 (
-        echo [HATA] Sanal ortam olusturulamadi.
-        pause
-        exit /b 1
-    )
-    echo [2/2] Gerekli kutuphaneler yukleniyor (ilk calistirmada 1-2 dk surebilir)...
-    ".venv\Scripts\python.exe" -m pip install --upgrade pip
-    ".venv\Scripts\python.exe" -m pip install -e .
-    if %ERRORLEVEL% NEQ 0 (
-        echo [HATA] Kutuphaneler yuklenirken bir sorun olustu.
-        pause
-        exit /b 1
-    )
-)
-
+if errorlevel 1 echo [UYARI] FFmpeg bulunamadi. WAV/FLAC/AIFF calisir; M4A ve donusturme icin: winget install Gyan.FFmpeg
 echo.
-echo Uygulama baslatiliyor... Tarayicinizda otomatik olarak acilacak:
+echo Uygulama baslatiliyor, tarayicinizda kendiliginden acilacak:
 echo     http://127.0.0.1:8765
-echo Kapatmak icin bu pencereyi kapatabilir veya Ctrl+C tuslayabilirsiniz.
+echo Program acikken bu pencereyi kapatmayin. Kapatmak icin Ctrl+C.
 echo.
-
-".venv\Scripts\python.exe" -m cuekey.server --host 127.0.0.1 --port 8765
+"%VENV_PY%" -m cuekey.server --host 127.0.0.1 --port 8765
+echo.
+echo Uygulama durdu. Kod: %ERRORLEVEL%
+echo Beklenmedik bir durumsa yukaridaki mesajin ekran goruntusunu alin.
 pause
+exit /b 0
+
+:INSTALL_FAILED
+echo.
+echo [HATA] Kurulum tamamlanamadi. Ayrinti:
+echo     "%~dp0kurulum.log"
+echo.
+pause
+exit /b 1
