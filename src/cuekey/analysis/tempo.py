@@ -6,15 +6,19 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
+from cuekey.models import RhythmMetrics
+
 # DJ-oriented plausible range; estimates outside are octave-folded into it.
 MIN_BPM = 70.0
 MAX_BPM = 180.0
+_SILENCE_THRESHOLD_AMP = 10.0 ** (-50.0 / 20.0)  # -50 dBFS (~0.003162)
 
 
 @dataclass
 class BeatGrid:
     bpm: float
     beat_times: np.ndarray = field(default_factory=lambda: np.array([]))
+    bpm_raw: float | None = None
 
     @property
     def downbeat_times(self) -> np.ndarray:
@@ -216,12 +220,279 @@ def track_beats(onset_env: np.ndarray, sr: int, bpm: float,
     return np.array(beats[::-1], dtype=int)
 
 
+def _detect_tempo_from_onset(onset_env: np.ndarray, sr: int) -> BeatGrid:
+    import librosa
+
+    bpm_est = pick_metrical_level(estimate_bpm(onset_env, sr), onset_env, sr)
+    beat_frames = track_beats(onset_env, sr, bpm_est)
+    beat_times = librosa.frames_to_time(beat_frames, sr=sr, hop_length=_HOP_LENGTH)
+    raw_bpm = fold_bpm(refine_bpm(bpm_est, beat_times))
+    snapped_bpm = snap_bpm(raw_bpm)
+    return BeatGrid(
+        bpm=round(snapped_bpm, 2),
+        beat_times=beat_times,
+        bpm_raw=round(raw_bpm, 2),
+    )
+
+
 def detect_tempo(y: np.ndarray, sr: int) -> BeatGrid:
     import librosa
 
     onset_env = librosa.onset.onset_strength(y=y, sr=sr, hop_length=_HOP_LENGTH)
-    bpm = pick_metrical_level(estimate_bpm(onset_env, sr), onset_env, sr)
-    beat_frames = track_beats(onset_env, sr, bpm)
-    beat_times = librosa.frames_to_time(beat_frames, sr=sr, hop_length=_HOP_LENGTH)
-    bpm = snap_bpm(fold_bpm(refine_bpm(bpm, beat_times)))
-    return BeatGrid(bpm=round(bpm, 2), beat_times=beat_times)
+    return _detect_tempo_from_onset(onset_env, sr)
+
+
+def _to_mono_1d(y: np.ndarray) -> np.ndarray:
+    arr = np.asarray(y, dtype=np.float32)
+    if arr.ndim <= 1:
+        return arr.reshape(-1)
+    if arr.ndim == 2:
+        axis = 0 if (arr.shape[0] <= 8 and arr.shape[1] >= arr.shape[0]) else 1
+        return np.mean(arr, axis=axis, dtype=np.float32)
+    return arr.reshape(-1)
+
+
+def _measure_edge_silence(y: np.ndarray, sr: int) -> tuple[float, float]:
+    """Measure contiguous leading and trailing silence (< -50 dBFS in 20ms frames)."""
+    n = y.size
+    if n == 0 or sr <= 0:
+        return 0.0, 0.0
+    frame_len = max(1, int(round(0.020 * sr)))
+    n_full = n // frame_len
+    dur = n / float(sr)
+    if n_full == 0:
+        rms = float(np.sqrt(np.mean(y ** 2)))
+        return (round(dur, 3), round(dur, 3)) if rms < _SILENCE_THRESHOLD_AMP else (0.0, 0.0)
+
+    fwd_frames = y[: n_full * frame_len].reshape(n_full, frame_len)
+    fwd_rms = np.sqrt(np.mean(fwd_frames ** 2, axis=1))
+    fwd_active = np.flatnonzero(fwd_rms >= _SILENCE_THRESHOLD_AMP)
+    if fwd_active.size == 0:
+        rem = y[n_full * frame_len :]
+        if rem.size > 0 and float(np.sqrt(np.mean(rem ** 2))) >= _SILENCE_THRESHOLD_AMP:
+            leading = (n_full * frame_len) / float(sr)
+        else:
+            return round(dur, 3), round(dur, 3)
+    else:
+        leading = (int(fwd_active[0]) * frame_len) / float(sr)
+
+    rev = y[::-1]
+    rev_frames = rev[: n_full * frame_len].reshape(n_full, frame_len)
+    rev_rms = np.sqrt(np.mean(rev_frames ** 2, axis=1))
+    rev_active = np.flatnonzero(rev_rms >= _SILENCE_THRESHOLD_AMP)
+    trailing = (
+        (int(rev_active[0]) * frame_len) / float(sr)
+        if rev_active.size > 0
+        else (n_full * frame_len) / float(sr)
+    )
+    return round(leading, 3), round(trailing, 3)
+
+
+def _compute_bpm_confidence(beat_times: np.ndarray) -> float:
+    """Tempo regularity confidence in [0, 1] from inter-beat intervals."""
+    if beat_times.size < 4:
+        return 0.0
+    intervals = np.diff(beat_times)
+    median_ibi = float(np.median(intervals))
+    mean_ibi = float(np.mean(intervals))
+    if median_ibi <= 0 or mean_ibi <= 0:
+        return 0.0
+    reg_mask = np.abs(intervals - median_ibi) <= 0.15 * median_ibi
+    reg_fraction = float(np.mean(reg_mask))
+    cv = float(np.std(intervals) / mean_ibi)
+    inv_cv_score = float(np.clip(1.0 - 2.5 * cv, 0.0, 1.0))
+    return round(float(np.clip(0.5 * reg_fraction + 0.5 * inv_cv_score, 0.0, 1.0)), 3)
+
+
+def _refine_window_bpm(base_bpm: float, beat_times: np.ndarray) -> float:
+    """Refine BPM over a short local window (>= 6 beats) with sub-frame precision."""
+    if beat_times.size < 6:
+        return base_bpm
+    intervals = np.diff(beat_times)
+    median = float(np.median(intervals))
+    if median <= 0:
+        return base_bpm
+    reg_mask = np.abs(intervals - median) < 0.20 * median
+    if int(np.count_nonzero(reg_mask)) < 5:
+        return base_bpm
+    if bool(np.all(reg_mask)):
+        slope = float(np.polyfit(np.arange(beat_times.size, dtype=float), beat_times, 1)[0])
+        if slope > 0:
+            return 60.0 / slope
+    return 60.0 / float(intervals[reg_mask].mean())
+
+
+def _compute_tempo_drift(
+    onset_env: np.ndarray,
+    sr: int,
+    dur: float,
+    leading_silence_sec: float,
+    trailing_silence_sec: float,
+    ref_bpm: float,
+) -> tuple[list[float], float, float, bool]:
+    """Sliding-window local BPM estimation for tracks >= 16s."""
+    import librosa
+
+    if dur < 16.0 or onset_env.size == 0 or sr <= 0:
+        return [], 0.0, 0.0, True
+
+    t_start = leading_silence_sec
+    t_end = max(t_start, dur - trailing_silence_sec)
+    active_dur = t_end - t_start
+
+    win_sec = 8.0 if active_dur >= 14.0 else 6.0
+    hop_sec = 4.0 if win_sec == 8.0 else 3.0
+    if active_dur < win_sec + 2.0:
+        return [], 0.0, 0.0, True
+
+    fps = sr / float(_HOP_LENGTH)
+    start_f = max(0, int(round(t_start * fps)))
+    end_f = min(int(onset_env.size), int(round(t_end * fps)))
+    win_f = max(16, int(round(win_sec * fps)))
+    hop_f = max(8, int(round(hop_sec * fps)))
+    if end_f - start_f < win_f:
+        return [], 0.0, 0.0, True
+
+    starts = list(range(start_f, end_f - win_f + 1, hop_f))
+    last_anchor = end_f - win_f
+    if not starts or (last_anchor - starts[-1]) >= max(1, hop_f // 3):
+        starts.append(last_anchor)
+
+    window_bpms: list[float] = []
+    sqrt2 = float(np.sqrt(2.0))
+    for s in starts:
+        w_env = onset_env[s : s + win_f]
+        if w_env.size < 16 or float(np.max(w_env)) <= 1e-4:
+            continue
+        if int(np.count_nonzero(w_env > 1e-4)) < 6:
+            continue
+        w_est = pick_metrical_level(estimate_bpm(w_env, sr), w_env, sr)
+        if ref_bpm > 0 and w_est > 0:
+            while w_est < ref_bpm / sqrt2:
+                w_est *= 2.0
+            while w_est > ref_bpm * sqrt2:
+                w_est /= 2.0
+        w_frames = track_beats(w_env, sr, w_est)
+        w_times = librosa.frames_to_time(w_frames, sr=sr, hop_length=_HOP_LENGTH)
+        w_bpm = _refine_window_bpm(w_est, w_times)
+        window_bpms.append(round(float(w_bpm), 2))
+
+    if len(window_bpms) < 2:
+        return window_bpms, 0.0, 0.0, True
+
+    arr = np.asarray(window_bpms, dtype=float)
+    drift_std = round(float(np.std(arr)), 2)
+    drift_range = round(float(np.max(arr) - np.min(arr)), 2)
+    is_steady = bool(drift_range <= 1.2 and drift_std <= 0.6)
+    return window_bpms, drift_std, drift_range, is_steady
+
+
+def _detect_first_beat_sec(
+    grid: BeatGrid,
+    onset_env: np.ndarray,
+    sr: int,
+    leading_silence_sec: float,
+) -> float:
+    """Timestamp of first real beat or first onset transient after leading silence."""
+    import librosa
+
+    if grid.beat_times.size > 0 and float(grid.beat_times[0]) >= leading_silence_sec:
+        return round(float(grid.beat_times[0]), 3)
+
+    if onset_env.size == 0 or sr <= 0:
+        return 0.0
+    max_env = float(np.max(onset_env))
+    if max_env <= 0.0:
+        return 0.0
+
+    hop_sec = _HOP_LENGTH / float(sr)
+    env_times = librosa.frames_to_time(
+        np.arange(onset_env.size), sr=sr, hop_length=_HOP_LENGTH
+    )
+    min_time = max(0.0, leading_silence_sec - hop_sec)
+    min_height = max(1e-4, 0.10 * max_env)
+    peak_mask = local_maxima(onset_env) & (onset_env >= min_height) & (env_times >= min_time)
+    if np.any(peak_mask):
+        idx = int(np.flatnonzero(peak_mask)[0])
+        return round(max(leading_silence_sec, float(env_times[idx])), 3)
+
+    above = np.flatnonzero((onset_env >= min_height) & (env_times >= min_time))
+    if above.size > 0:
+        return round(max(leading_silence_sec, float(env_times[int(above[0])])), 3)
+    return round(leading_silence_sec, 3)
+
+
+def analyze_rhythm(
+    y: np.ndarray,
+    sr: int,
+    grid: BeatGrid | None = None,
+) -> tuple[BeatGrid, RhythmMetrics]:
+    """Extract beat grid and detailed DJ rhythm/drift/offset diagnostics."""
+    import librosa
+
+    y_mono = _to_mono_1d(y)
+    if y_mono.size == 0 or sr <= 0:
+        empty_grid = grid if grid is not None else BeatGrid(bpm=0.0, bpm_raw=0.0)
+        return empty_grid, RhythmMetrics(
+            bpm_raw=0.0,
+            bpm_snapped=0.0,
+            bpm_half=0.0,
+            bpm_double=0.0,
+        )
+
+    dur = y_mono.size / float(sr)
+    leading_silence_sec, trailing_silence_sec = _measure_edge_silence(y_mono, sr)
+    onset_env = librosa.onset.onset_strength(y=y_mono, sr=sr, hop_length=_HOP_LENGTH)
+
+    if grid is None:
+        grid = _detect_tempo_from_onset(onset_env, sr)
+
+    hop_sec = _HOP_LENGTH / float(sr)
+    active_beats = grid.beat_times[
+        (grid.beat_times >= max(0.0, leading_silence_sec - hop_sec))
+        & (grid.beat_times <= dur - trailing_silence_sec + hop_sec)
+    ]
+
+    if active_beats.size >= 16 and (leading_silence_sec > 0.0 or trailing_silence_sec > 0.0):
+        base_est = grid.bpm_raw if grid.bpm_raw is not None else grid.bpm
+        bpm_raw = round(float(fold_bpm(refine_bpm(base_est, active_beats))), 2)
+    elif grid.bpm_raw is not None:
+        bpm_raw = round(float(grid.bpm_raw), 2)
+    else:
+        bpm_raw = round(float(fold_bpm(refine_bpm(grid.bpm, grid.beat_times))), 2)
+
+    if grid.bpm_raw is None:
+        grid = BeatGrid(bpm=grid.bpm, beat_times=grid.beat_times, bpm_raw=bpm_raw)
+
+    bpm_snapped = round(float(grid.bpm), 2)
+    bpm_half = round(bpm_raw / 2.0, 2)
+    bpm_double = round(bpm_raw * 2.0, 2)
+
+    beats_for_conf = active_beats if active_beats.size >= 4 else grid.beat_times
+    bpm_confidence = _compute_bpm_confidence(beats_for_conf)
+
+    window_bpms, drift_std, drift_range, is_steady = _compute_tempo_drift(
+        onset_env=onset_env,
+        sr=sr,
+        dur=dur,
+        leading_silence_sec=leading_silence_sec,
+        trailing_silence_sec=trailing_silence_sec,
+        ref_bpm=bpm_raw,
+    )
+    first_beat_sec = _detect_first_beat_sec(grid, onset_env, sr, leading_silence_sec)
+
+    metrics = RhythmMetrics(
+        bpm_raw=bpm_raw,
+        bpm_snapped=bpm_snapped,
+        bpm_half=bpm_half,
+        bpm_double=bpm_double,
+        bpm_confidence=bpm_confidence,
+        drift_bpm_std=drift_std,
+        drift_bpm_range=drift_range,
+        window_bpms=window_bpms,
+        is_steady_tempo=is_steady,
+        first_beat_sec=first_beat_sec,
+        leading_silence_sec=leading_silence_sec,
+        trailing_silence_sec=trailing_silence_sec,
+    )
+    return grid, metrics

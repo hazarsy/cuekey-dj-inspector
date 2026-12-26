@@ -1,137 +1,72 @@
-# CueKey
+# CueKey DJ Inspector — DJ Parça & Loop Denetleyici
 
-[![CI](https://github.com/Supercarlillos/cuekey/actions/workflows/ci.yml/badge.svg)](https://github.com/Supercarlillos/cuekey/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/release/Supercarlillos/cuekey)](https://github.com/Supercarlillos/cuekey/releases/latest)
-[![License](https://img.shields.io/badge/license-PolyForm%20Noncommercial-blue)](LICENSE)
-[![Ko-fi](https://img.shields.io/badge/Ko--fi-support%20the%20project-FF5E5B?logo=ko-fi&logoColor=white)](https://ko-fi.com/supercarlillos)
+> [`Supercarlillos/cuekey`](https://github.com/Supercarlillos/cuekey) projesi temel alınarak **Windows / macOS / Linux** üzerinde yerel çalışan, özellikle **Flow / AI üretimi parçalar** ve **DJ eğitimi loop'ları** için geliştirilmiş kapsamlı bir **BPM, Tempo Drift, Loop Bar, Ton/Camelot, LUFS, Ses Kalitesi ve Türkçe DJ Koçluk** yazılımıdır.
 
-**Free DJ track analysis for harmonic mixing.** CueKey analyzes your music library and detects, for every track:
+---
 
-- 🎹 **Musical key**, in standard (`Am`), Camelot-style wheel (`8A`) or Open Key (`1m`) notation
-- 🥁 **BPM** (tempo), with octave-error correction
-- ⚡ **Energy level** from 1 to 10, to plan the intensity curve of your sets
-- 📍 **Automatic cue points** (up to 8) at structural boundaries, snapped to the beat grid
+## Neleri Kontrol Eder ve Geri Bildirim Verir?
 
-Results can be written to your audio file tags and to a **rekordbox XML collection**, so key, BPM, energy and cue points show up directly in rekordbox.
+1. **Hassas (Küsuratlı) BPM & `÷2` / `×2` / Tap Tempo:** Etikette `124` yazsa bile gerçek `123.72 BPM` değerini bulur; arayüzden `÷2`, `×2` veya **Tap Tempo** ile anında düzeltmenize izin verir.
+2. **Tempo Sabitliği (Tempo Drift):** AI müzik modellerinde sık görülen parça içi tempo kaymalarını (ör. giriş 121.8 → orta 124.3 BPM) pencereli analizle yakalar.
+3. **İlk Vuruş (Cue 1) & Baş/Son Sessizlik:** MP3 veya AI çıktılarının başındaki milisaniyelik boşlukları ve ilk kick zamanını tespit eder.
+4. **Ton (Key), Camelot Çarkı & Güven Skoru:** Standart (`Am`), Camelot (`8A`) ve Open Key (`1m`) gösterimi, uyumlu 4 geçiş tonu ve düşük güvende 2. aday ton uyarısı.
+5. **Loop Bar Uzunluğu & Sıfır Geçiş (Zero-Crossing):** Loop'ların tam `1, 2, 4, 8, 16, 32` bar olup olmadığını (ms sapmasıyla) ve döngü birleşim noktasında çıt/tık (click) riski bulunup bulunmadığını denetler.
+6. **Cümleleme (Intro / Outro Bar) & Vokal Çakışma Riski:** İlk/son 8–16 bar'ın davul dostu olup olmadığını ve orta frekans vokal/melodi yoğunluğunu ölçer.
+7. **Ses Yüksekliği (LUFS), Önerilen Deck Trim/Gain & Clipping:** `-9.0 LUFS` kulüp referansına göre deck üzerinde kaç dB Gain ayarı yapmanız gerektiğini ve dijital clipping noktalarını raporlar.
+8. **Format, CBR vs VBR & Sahte Kalite (Spectral Cutoff):** Sanal deck'lerde beatgrid kaymasına yol açan **VBR MP3** dosyalarını ve ~16 kHz'de kesilen sahte 320 kbps / WAV dönüşümlerini yakalar.
+9. **Tek Tık Hazırlık (Orijinal Dosyayı Bozmaz):**
+   - `✂ Sessizliği Kırp` (`Prepared_DJ_Files/` altına mikro-fade ile temiz WAV üretir)
+   - `🔁 Tam Bar Loop Kes` (Loop'u tam bar süresine ve sıfır geçişe oturtur)
+   - `💿 320 CBR MP3` / `🎚 44.1kHz WAV` (VBR ve uyumsuz sample rate sorunlarını giderir)
 
-![CueKey desktop app](docs/images/screenshot.png)
+---
 
-## ♥ Support the project
+## Windows'ta Hızlı Kurulum ve Çalıştırma
 
-CueKey is free and will stay free for noncommercial use. If it saves you money or time, support the creator and the evolution of the product:
+### 1. Ön Gereksinimler (Bir Kez Kurulur)
+- **Python 3.11+**: [python.org/downloads](https://www.python.org/downloads/) *(Kurulumda **"Add Python to PATH"** seçeneğini işaretleyin)*
+- **FFmpeg** *(MP3/M4A okuma ve CBR dönüşümü için önerilir)* — PowerShell veya CMD açıp şu komutu çalıştırın:
+  ```powershell
+  winget install Gyan.FFmpeg
+  ```
 
-[![ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/supercarlillos)
+### 2. Tek Tıkla Başlatma (Windows)
+Depoyu klonlayın veya ZIP olarak indirip klasöre çıkartın, ardından **`start_windows.bat`** dosyasına çift tıklayın:
+```powershell
+git clone https://github.com/hazarsy/cuekey-dj-inspector.git
+cd cuekey-dj-inspector
+start_windows.bat
+```
+İlk çalıştırmada `.venv` sanal ortamını otomatik kurar ve tarayıcınızda **`http://127.0.0.1:8765`** adresini açar.
 
-**Bitcoin:** `bc1qwqzseyy2fpkkrwmr6zgvfjxadwnelkch6jvg3y`
+> **İpucu (Büyük Klasörler İçin):** Tarayıcıya sürükle-bırak yapabileceğiniz gibi, üst bardaki **`📁 Yerel Yol Ekle`** düğmesine tıklayıp `C:\Users\Adiniz\Music\Loops` yolunu yapıştırarak dosyaları hiç kopyalamadan doğrudan yerinde analiz edebilirsiniz.
 
-> CueKey is an independent open-source project. It is not affiliated with, endorsed by, or derived from any commercial DJ software. "rekordbox" is a trademark of AlphaTheta Corporation, used here only to describe interoperability.
+---
 
-## Requirements (macOS)
+## Komut Satırı (CLI) Kullanımı
 
-- macOS 12+ (Apple Silicon or Intel)
-- Python 3.11+ (`brew install python@3.13`)
-- ffmpeg for exotic formats (optional but recommended): `brew install ffmpeg`
+```powershell
+# Yerel web arayüzünü başlat
+cuekey-web
 
-Supported formats: MP3, M4A/AAC, FLAC, WAV, AIFF, OGG.
+# Klasörü analiz et ve Türkçe DJ koçluk kartlarını terminalde gör
+cuekey analyze "C:\Music\DJ_Loops" --mode loop --coach
 
-## Install
+# JSON çıktısı al
+cuekey analyze "C:\Music\AI_Tracks" --json > analiz.json
 
-### Desktop app (DMG)
-
-**[⬇ Download the latest DMG from Releases](https://github.com/Supercarlillos/cuekey/releases/latest)** — Apple Silicon (M1 and later). No Python required.
-
-On an Intel Mac, build it yourself (takes ~5 minutes):
-
-```bash
-make dev && make dmg          # produces dist/CueKey-<version>.dmg
+# Tek tık düzeltmeyi terminalden uygula (trim_silence | trim_loop_bars | convert_cbr | convert_wav)
+cuekey fix "C:\Music\AI_Tracks\parca.mp3" convert_cbr
 ```
 
-Open the DMG and drag **CueKey.app** to Applications. The build is not code-signed/notarized, so on first launch right-click the app and choose **Open** (or run `xattr -dr com.apple.quarantine /Applications/CueKey.app`).
+---
 
-The app is a native macOS window with a dark, product-grade interface: drag & drop files or folders (or pick a rekordbox XML), watch tracks fill in with a color-coded key pill, BPM, an energy bar and cue count; click a track to see the interactive harmonic wheel highlighting every compatible key, an energy meter and the cue timeline. Sortable columns, live filter, Camelot/Open Key/classic notation switch, and optional tag writing — same engine as the CLI.
-
-### CLI
-
-The recommended way on macOS is [pipx](https://pipx.pypa.io):
+## Testleri Çalıştırma
 
 ```bash
-brew install pipx ffmpeg
-pipx install cuekey            # from PyPI (when published)
-# or, from a clone of this repo:
-pipx install .
-```
-
-For development:
-
-```bash
-git clone https://github.com/Supercarlillos/cuekey && cd cuekey
-python3.13 -m venv .venv && source .venv/bin/activate
-pip install -e ".[dev]"
 pytest
 ```
 
-## Usage
+## Lisans
 
-### Analyze files or folders
-
-```bash
-cuekey analyze ~/Music/DJ/           # prints key, BPM, energy per track
-cuekey analyze track.mp3 --json      # machine-readable output
-cuekey analyze ~/Music/DJ/ --tags    # also writes results into file tags
-cuekey analyze track.mp3 --notation camelot
-```
-
-`--tags` writes:
-
-| Field | MP3 (ID3) | FLAC/OGG | M4A |
-|---|---|---|---|
-| Key | `TKEY` | `INITIALKEY` | `initialkey` |
-| BPM | `TBPM` | `BPM` | `tmpo` |
-| Energy + key | `COMM` comment (`8A - Energy 7`) | `COMMENT` | `©cmt` |
-
-The comment format (`8A - Energy 7`) is readable in any DJ software's comment column.
-
-### rekordbox workflow
-
-> 📖 Step-by-step guide: [English](docs/REKORDBOX-GUIDE.md) · [Español](docs/GUIA-REKORDBOX.md)
-
-1. In rekordbox: `File → Export Collection in xml format` (or use the auto-exported `rekordbox.xml`).
-2. Analyze it:
-
-   ```bash
-   cuekey rekordbox collection.xml -o cuekey.xml
-   cuekey rekordbox collection.xml -o cuekey.xml --playlist "My Set"   # only one playlist
-   cuekey rekordbox collection.xml -o cuekey.xml --hot-cues            # hot cues A-H too
-   ```
-
-3. In rekordbox: `Preferences → Advanced → Database → rekordbox xml → Imported Library`, point it to `cuekey.xml`.
-4. The **rekordbox xml** node now shows your tracks with key (`Tonality`), BPM, energy (in comments) and cue points (memory cues, plus hot cues with `--hot-cues`). Drag tracks/playlists into your collection to import them.
-
-### Harmonic mixing in 10 seconds
-
-Mix between tracks whose wheel numbers are equal or adjacent, keeping the same letter (`8A → 8A, 7A, 9A`), or switch letter at the same number (`8A → 8B`) to move between minor and major. Use energy levels to build or release intensity across your set.
-
-## Performance
-
-Analysis runs **in parallel across CPU cores** (processes, sized to `cores - 2`) and results are stored in a **local cache** (`~/Library/Caches/cuekey`), so re-analyzing a library only computes new or changed files — cached tracks return instantly. The cache self-invalidates when a file's size/mtime changes or the detection algorithms are upgraded. CLI: `-j/--jobs N` to control workers, `--no-cache` to force re-analysis.
-
-## How it works
-
-- **Key**: chroma (pitch-class) distribution of the whole track correlated against the 24 Krumhansl-Kessler major/minor key profiles (classic music-cognition research data).
-- **BPM**: onset-envelope beat tracking (librosa), folded into the 70-180 BPM range to avoid half/double-tempo errors.
-- **Energy**: a 1-10 heuristic combining perceived loudness (RMS), onset density, low-frequency (bass) ratio and tempo.
-- **Cue points**: structural segmentation over timbre+harmony features (agglomerative clustering), boundaries snapped to the nearest downbeat.
-
-## Roadmap
-
-- [x] macOS app bundle + DMG (Tkinter GUI, PyInstaller)
-- [ ] Code signing & notarization for the DMG
-- [ ] Direct `master.db` reading (rekordbox 6/7) via pyrekordbox
-- [ ] Homebrew tap (`brew install cuekey`)
-- [ ] Serato / Traktor / Engine DJ export
-
-## License
-
-[PolyForm Noncommercial 1.0.0](LICENSE) — free to use, modify and share for any **noncommercial** purpose (personal use, hobby, education, nonprofits). Commercial use of the software or derivatives is not permitted. This makes CueKey *source-available* rather than OSI open source.
-
-Contributions are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md).
+Üst proje (`Supercarlillos/cuekey`) ile aynı şekilde **PolyForm Noncommercial License 1.0.0** altındadır — kişisel kullanım, hobi ve DJ eğitimi için tamamen ücretsiz ve açıktır; ticari amaçla kullanılamaz.

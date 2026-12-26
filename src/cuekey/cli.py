@@ -1,4 +1,4 @@
-"""CueKey command-line interface."""
+"""CueKey DJ Inspector command-line interface."""
 
 from __future__ import annotations
 
@@ -7,6 +7,7 @@ from pathlib import Path
 
 import click
 from rich.console import Console
+from rich.panel import Panel
 from rich.progress import BarColumn, Progress, SpinnerColumn, TextColumn, TimeElapsedColumn
 from rich.table import Table
 
@@ -16,6 +17,8 @@ from cuekey.audio import is_supported
 console = Console()
 
 NOTATIONS = ("camelot", "standard", "openkey")
+MODES = ("auto", "track", "loop")
+FIX_ACTIONS = ("trim_silence", "convert_cbr", "convert_wav", "trim_loop_bars")
 
 
 def _collect_audio_files(paths: tuple[Path, ...]) -> list[Path]:
@@ -42,22 +45,31 @@ def _progress() -> Progress:
 @click.group()
 @click.version_option(version=__version__, prog_name="cuekey")
 def main() -> None:
-    """Open-source DJ track analysis: key, BPM, energy and cue points."""
+    """CueKey DJ Track & Loop Inspector: BPM, drift, loop check, key, LUFS, and Turkish DJ coaching."""
 
 
 @main.command()
 @click.argument("paths", nargs=-1, required=True, type=click.Path(exists=True, path_type=Path))
 @click.option("--notation", type=click.Choice(NOTATIONS), default="camelot", show_default=True)
+@click.option("--mode", type=click.Choice(MODES), default="auto", show_default=True, help="Analysis mode: auto, track, or loop.")
+@click.option("--coach", is_flag=True, help="Print detailed Turkish DJ coaching feedback cards for each file.")
 @click.option("--tags", is_flag=True, help="Write results into the audio file tags.")
 @click.option("--json", "as_json", is_flag=True, help="Output JSON instead of a table.")
 @click.option("--no-cues", is_flag=True, help="Skip cue point detection (faster).")
 @click.option("-j", "--jobs", type=int, default=None, help="Parallel workers (default: CPU cores - 2).")
 @click.option("--no-cache", is_flag=True, help="Ignore cached results and re-analyze everything.")
 def analyze(
-    paths: tuple[Path, ...], notation: str, tags: bool, as_json: bool,
-    no_cues: bool, jobs: int | None, no_cache: bool,
+    paths: tuple[Path, ...],
+    notation: str,
+    mode: str,
+    coach: bool,
+    tags: bool,
+    as_json: bool,
+    no_cues: bool,
+    jobs: int | None,
+    no_cache: bool,
 ) -> None:
-    """Analyze audio files or folders."""
+    """Analyze audio files or folders with DJ readiness diagnostics."""
     from cuekey.analyzer import analyze_many
     from cuekey.tagging import write_tags
 
@@ -84,35 +96,108 @@ def analyze(
             progress.advance(task)
 
         analyze_many(
-            files, on_result, with_cues=not no_cues,
-            max_workers=jobs, use_cache=not no_cache,
+            files,
+            on_result,
+            with_cues=not no_cues,
+            max_workers=jobs,
+            use_cache=not no_cache,
+            mode=mode,
         )
 
-    results = [by_path[f] for f in files if f in by_path]  # keep input order
+    results = [by_path[f] for f in files if f in by_path]
 
     if as_json:
-        click.echo(json.dumps([r.to_dict(notation) for r in results], indent=2))
+        click.echo(json.dumps([r.to_dict(notation) for r in results], indent=2, ensure_ascii=False))
     else:
-        table = Table(title=f"CueKey analysis ({len(results)} tracks)")
-        table.add_column("Track", max_width=42)
+        table = Table(title=f"CueKey DJ Inspector ({len(results)} tracks)")
+        table.add_column("Track", max_width=36)
+        table.add_column("Type", justify="center")
         table.add_column("Key", justify="center")
-        table.add_column("BPM", justify="right")
-        table.add_column("Energy", justify="center")
-        table.add_column("Cues", justify="center")
+        table.add_column("BPM (Raw)", justify="right")
+        table.add_column("Drift", justify="center")
+        table.add_column("LUFS", justify="right")
+        table.add_column("Quality", justify="center")
+        table.add_column("Score", justify="center")
         for r in results:
+            bpm_raw = r.rhythm.bpm_raw if r.rhythm else r.bpm
+            bpm_cell = f"{r.bpm:g}" if abs(bpm_raw - r.bpm) < 0.05 else f"{r.bpm:g} ({bpm_raw:.2f})"
+            drift_cell = (
+                "[green]Sabit[/green]"
+                if (r.rhythm is None or r.rhythm.is_steady_tempo)
+                else f"[red]±{r.rhythm.drift_bpm_range:.1f}[/red]"
+            )
+            lufs_cell = (
+                f"{r.quality.integrated_lufs:.1f}"
+                if (r.quality and r.quality.integrated_lufs is not None)
+                else "-"
+            )
+            qual_cell = (
+                f"{r.quality.format_name} {r.quality.bitrate_mode}"
+                if r.quality
+                else "-"
+            )
+            kind_cell = (
+                f"Loop ({r.loop.nearest_clean_bars}B)"
+                if (r.loop and r.loop.is_loop_candidate)
+                else "Track"
+            )
+            score_cell = "-"
+            if r.feedback:
+                color = {"ok": "green", "warn": "yellow", "bad": "red"}.get(r.feedback.overall_status, "white")
+                score_cell = f"[{color}]{r.feedback.readiness_score}/100[/{color}]"
             table.add_row(
                 r.path.name,
+                kind_cell,
                 r.key.key.notation(notation),
-                f"{r.bpm:g}",
-                str(r.energy),
-                str(len(r.cues)),
+                bpm_cell,
+                drift_cell,
+                lufs_cell,
+                qual_cell,
+                score_cell,
             )
         console.print(table)
+
+        if coach:
+            for r in results:
+                if not r.feedback:
+                    continue
+                lines = [f"[bold]{r.feedback.difficulty_badge}[/bold] — {r.feedback.summary_tr}", ""]
+                for item in r.feedback.items:
+                    icon = {"ok": "[green]✅[/green]", "warn": "[yellow]⚠️[/yellow]", "bad": "[red]❌[/red]"}.get(
+                        item.status, "•"
+                    )
+                    lines.append(f"{icon} [bold]{item.title}:[/bold] {item.message}")
+                console.print(Panel("\n".join(lines), title=f"{r.path.name} ({r.feedback.readiness_score}/100)"))
 
     for file, message in errors:
         console.print(f"[red]error:[/red] {file.name}: {message}")
     if tags and results:
         console.print(f"[green]Tags written to {len(results)} files.[/green]")
+
+
+@main.command()
+@click.argument("audio_file", type=click.Path(exists=True, dir_okay=False, path_type=Path))
+@click.argument("action", type=click.Choice(FIX_ACTIONS))
+@click.option("-o", "--output-dir", type=click.Path(file_okay=False, path_type=Path), default=None)
+def fix(audio_file: Path, action: str, output_dir: Path | None) -> None:
+    """Apply a safe one-click DJ preparation fix (creates a new file, never overwrites)."""
+    from cuekey.analyzer import analyze_file
+    from cuekey.prep import apply_fix
+
+    analysis = analyze_file(audio_file) if action == "trim_loop_bars" else None
+    out = apply_fix(audio_file, action, analysis=analysis, output_dir=output_dir)
+    console.print(f"[green]Prepared file created:[/green] {out}")
+
+
+@main.command()
+@click.option("--host", default="127.0.0.1", show_default=True)
+@click.option("--port", type=int, default=8765, show_default=True)
+@click.option("--no-browser", is_flag=True, help="Do not auto-open the web browser.")
+def web(host: str, port: int, no_browser: bool) -> None:
+    """Launch the local DJ Track & Loop Inspector web app."""
+    from cuekey.server import run_server
+
+    run_server(host=host, port=port, open_browser=not no_browser)
 
 
 @main.command()
@@ -141,12 +226,7 @@ def rekordbox(
     jobs: int | None,
     no_cache: bool,
 ) -> None:
-    """Enrich a rekordbox XML collection with key, BPM, energy and cues.
-
-    Export your collection from rekordbox (File > Export Collection in xml
-    format), run this command, then import the output XML back in rekordbox
-    (Preferences > Advanced > Database > rekordbox xml).
-    """
+    """Enrich a rekordbox XML collection with key, BPM, energy and cues."""
     from cuekey.rekordbox import RekordboxCollection, enrich_collection
     from cuekey.tagging import write_tags
 

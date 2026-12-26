@@ -1,12 +1,17 @@
 <!doctype html>
-<html lang="en">
+<html lang="tr">
 <head>
   <meta charset="utf-8" />
-  <title>CueKey</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>CueKey DJ Inspector — Parça & Loop Denetleyici</title>
   <link rel="stylesheet" href="app.css" />
 </head>
 <body>
-  <div id="drop-overlay"><div class="drop-card">⤓&nbsp;&nbsp;Drop audio files to add them</div></div>
+  <div id="drop-overlay"><div class="drop-card">⤓&nbsp;&nbsp;Ses dosyalarını buraya sürükleyip bırakın</div></div>
+
+  <!-- Hidden file inputs for browser mode -->
+  <input type="file" id="file-input" multiple accept=".mp3,.m4a,.aac,.mp4,.flac,.wav,.aiff,.aif,.ogg,.opus,audio/*" hidden />
+  <input type="file" id="folder-input" webkitdirectory directory multiple hidden />
 
   <header>
     <div class="brand">
@@ -21,23 +26,44 @@
         <circle cx="16" cy="16" r="4.4" fill="url(#lg)"/>
       </svg>
       <span class="name">CueKey</span>
-      <span class="tagline">harmonic mixing analysis</span>
+      <span class="tagline">DJ Parça &amp; Loop Denetleyici</span>
     </div>
     <div class="header-actions">
-      <button class="btn ghost" onclick="CueKey.addFiles()">＋ Files</button>
-      <button class="btn ghost" onclick="CueKey.addFolder()">＋ Folder</button>
-      <button class="btn ghost" onclick="CueKey.enrichRekordbox()">⟳ rekordbox XML</button>
-      <button class="btn ghost help-btn" onclick="CueKey.openHelp()" title="Help">?</button>
+      <button class="btn ghost" onclick="CueKey.addFiles()">＋ Dosya Seç</button>
+      <button class="btn ghost" onclick="CueKey.addFolder()">＋ Klasör Seç</button>
+      <button class="btn ghost" onclick="CueKey.openPathModal()" title="Windows klasör veya dosya yolunu kopyalamadan doğrudan kuyruğa ekle">📁 Yerel Yol Ekle</button>
+      <button class="btn ghost" onclick="CueKey.exportData('csv')" title="Tabloyu CSV olarak indir">⬇ CSV</button>
+      <button class="btn ghost" onclick="CueKey.exportData('json')" title="Tüm analiz detaylarını JSON olarak indir">⬇ JSON</button>
+      <button class="btn ghost help-btn" onclick="CueKey.openHelp()" title="Yardım &amp; DJ Rehberi">?</button>
       <span class="version" id="version"></span>
     </div>
   </header>
 
-  <div id="help-modal">
+  <!-- Local Windows Path Modal -->
+  <div id="path-modal" class="modal-backdrop">
+    <div class="help-card modal-sm">
+      <div class="help-head">
+        <span class="help-title">📁 Yerel Klasör / Dosya Yolu Ekle</span>
+        <button class="help-close" onclick="CueKey.closePathModal()">✕</button>
+      </div>
+      <div class="help-body">
+        <p class="dim">Bilgisayarınızdaki klasör veya ses dosyası yolunu yapıştırın (dosyalar kopyalanmadan doğrudan yerinde analiz edilir):</p>
+        <input type="text" id="local-path-input" class="path-input" placeholder="Örn: C:\Users\Adiniz\Music\DJ_Loops" />
+        <div class="modal-actions">
+          <button class="btn ghost" onclick="CueKey.closePathModal()">İptal</button>
+          <button class="btn primary" onclick="CueKey.submitLocalPath()">Kuyruğa Ekle</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Help Modal -->
+  <div id="help-modal" class="modal-backdrop">
     <div class="help-card">
       <div class="help-head">
-        <span class="help-title">Help</span>
+        <span class="help-title">DJ Denetim &amp; Hazırlık Rehberi</span>
         <div class="segmented" id="help-lang">
-          <button data-value="es">ES</button>
+          <button data-value="tr" class="active">TR</button>
           <button data-value="en">EN</button>
         </div>
         <button class="help-close" onclick="CueKey.closeHelp()">✕</button>
@@ -47,22 +73,38 @@
   </div>
 
   <section class="controls">
-    <div class="segmented" id="notation">
-      <button data-value="camelot" class="active">Camelot</button>
-      <button data-value="openkey">Open Key</button>
-      <button data-value="standard">Classic</button>
-    </div>
-    <label class="switch"><input type="checkbox" id="opt-tags" checked/><span class="slider"></span>Write tags</label>
-    <label class="switch"><input type="checkbox" id="opt-hotcues" checked/><span class="slider"></span>Hot cues</label>
-    <div class="cue-mode" title="What to do with cues already present in your collection">
-      <span class="mini-label">Existing cues</span>
-      <div class="segmented" id="cue-mode">
-        <button data-value="keep" class="active">Keep</button>
-        <button data-value="replace">Replace</button>
+    <div class="ctrl-group">
+      <span class="mini-label">Mod</span>
+      <div class="segmented" id="analysis-mode">
+        <button data-value="auto" class="active">Otomatik</button>
+        <button data-value="track">Tam Parça</button>
+        <button data-value="loop">Loop</button>
       </div>
     </div>
-    <input type="search" id="filter" placeholder="Filter tracks…" />
-    <button class="btn primary" id="analyze-btn" onclick="CueKey.analyze()">▶&nbsp;&nbsp;Analyze</button>
+
+    <div class="ctrl-group">
+      <span class="mini-label">Ton</span>
+      <div class="segmented" id="notation">
+        <button data-value="camelot" class="active">Camelot</button>
+        <button data-value="openkey">Open Key</button>
+        <button data-value="standard">Klasik</button>
+      </div>
+    </div>
+
+    <div class="segmented" id="quick-filter">
+      <button data-value="all" class="active">Tümü</button>
+      <button data-value="ready">✅ Hazır</button>
+      <button data-value="issues">⚠️ Dikkat / Sorunlu</button>
+      <button data-value="loops">🔁 Loop</button>
+      <button data-value="compat" title="Seçili parçanın Camelot tonuyla ve ±6% BPM aralığıyla uyumlu parçaları göster">🎯 Seçiliyle Uyumlu</button>
+    </div>
+
+    <label class="switch" title="Analiz edilen BPM ve Ton bilgisini ses dosyasının ID3 etiketine yazar">
+      <input type="checkbox" id="opt-tags" /><span class="slider"></span>Etiket Yaz
+    </label>
+
+    <input type="search" id="filter" placeholder="Parça ara…" />
+    <button class="btn primary" id="analyze-btn" onclick="CueKey.analyze()">▶&nbsp;&nbsp;Analiz Et</button>
   </section>
 
   <main>
@@ -70,40 +112,98 @@
       <table>
         <thead>
           <tr>
-            <th data-sort="name" class="sortable">Track</th>
-            <th data-sort="wheel" class="sortable center w-key">Key</th>
-            <th data-sort="bpm" class="sortable right w-bpm">BPM</th>
-            <th data-sort="energy" class="sortable w-energy">Energy</th>
-            <th class="center w-cues">Cues</th>
+            <th data-sort="name" class="sortable">Parça</th>
+            <th data-sort="kind" class="sortable center w-kind">Tür</th>
+            <th data-sort="wheel" class="sortable center w-key">Ton</th>
+            <th data-sort="bpm_raw" class="sortable right w-bpm">BPM</th>
+            <th data-sort="lufs" class="sortable right w-lufs">LUFS</th>
+            <th class="center w-qual">Kalite</th>
+            <th data-sort="score" class="sortable center w-score">Hazırlık</th>
           </tr>
         </thead>
         <tbody id="rows"></tbody>
       </table>
       <div class="empty-state" id="empty-state">
         <div class="empty-icon">◈</div>
-        <p>Drop audio files here, or use <b>＋ Files</b> / <b>＋ Folder</b>.</p>
-        <p class="dim">Or pick a <b>rekordbox XML</b> collection to enrich it with key, BPM, energy and cue points.</p>
+        <p>Ses dosyalarını buraya sürükleyip bırakın veya <b>＋ Dosya Seç</b> / <b>＋ Klasör Seç</b> kullanın.</p>
+        <p class="dim">Flow / AI üretimi parçalar ve DJ loop'ları için <b>BPM küsuratı, Tempo Drift, Loop Bar, Ton/Camelot, LUFS ve VBR/Sahte Kalite</b> denetimi yapar.</p>
       </div>
     </div>
 
-    <aside class="detail">
-      <div class="wheel-card">
-        <svg id="wheel" viewBox="-110 -110 220 220"></svg>
-        <div class="wheel-center" id="wheel-center">—</div>
-      </div>
-      <div class="detail-card" id="detail-card">
-        <div class="detail-title" id="detail-title">Select a track</div>
-        <div class="detail-meta" id="detail-meta">Key, BPM, energy and cues will show here.</div>
-        <div class="energy-row">
-          <span class="label">ENERGY</span>
-          <div class="energy-meter" id="energy-meter"></div>
-          <span class="energy-num" id="energy-num">–</span>
+    <aside class="detail" id="detail-drawer">
+      <!-- Audio Preview & BPM Deck Tools -->
+      <div class="player-card" id="player-card">
+        <div class="detail-header">
+          <div>
+            <div class="detail-title" id="detail-title">Bir parça seçin</div>
+            <div class="detail-meta" id="detail-meta">Analiz sonrası tüm DJ metrikleri ve koçluk önerileri burada görünür.</div>
+          </div>
+          <a id="download-link" class="btn ghost btn-xs hidden" href="#" download title="Dosyayı indir">⬇ İndir</a>
         </div>
+
+        <audio id="audio-player" preload="metadata"></audio>
+
+        <div class="player-controls">
+          <button class="btn ghost btn-xs" id="play-btn" onclick="CueKey.togglePlay()" disabled>▶ Dinle</button>
+          <button class="btn ghost btn-xs" id="cue1-btn" onclick="CueKey.jumpFirstBeat()" disabled title="İlk vuruşa (Cue 1) atla">⏮ İlk Vuruş</button>
+          <button class="btn ghost btn-xs" id="loop-toggle-btn" onclick="CueKey.toggleLoopPlay()" disabled title="Döngü (Loop) geçişini test et">🔁 Loop: Kapalı</button>
+          <span class="time-readout" id="time-readout">00:00 / 00:00</span>
+        </div>
+
         <div class="cue-strip-wrap">
-          <span class="label">CUES</span>
-          <div class="cue-strip" id="cue-strip"></div>
+          <div class="cue-strip" id="cue-strip" title="Konuma atlamak için tıklayın">
+            <div class="playhead" id="playhead"></div>
+          </div>
         </div>
-        <div class="compat" id="compat"></div>
+
+        <div class="bpm-tools">
+          <span class="label">BPM DÜZELT</span>
+          <button class="btn ghost btn-xs" id="half-bpm-btn" onclick="CueKey.scaleBpm(0.5)" disabled>÷2</button>
+          <button class="btn ghost btn-xs" id="double-bpm-btn" onclick="CueKey.scaleBpm(2.0)" disabled>×2</button>
+          <button class="btn ghost btn-xs" id="tap-btn" onclick="CueKey.tapTempo()" title="Şarkı çalarken ritme göre 4-8 kez tıklayın">👆 Tap</button>
+          <input type="number" step="0.01" min="30" max="300" id="manual-bpm" class="bpm-input" placeholder="BPM" />
+          <button class="btn ghost btn-xs" id="apply-bpm-btn" onclick="CueKey.applyManualBpm()" disabled>Uygula</button>
+        </div>
+      </div>
+
+      <!-- Score Banner & Harmonic Wheel -->
+      <div class="score-wheel-row">
+        <div class="score-card" id="score-card">
+          <div class="score-ring" id="score-ring">—</div>
+          <div class="score-info">
+            <span class="badge neutral" id="difficulty-badge">Analiz Bekleniyor</span>
+            <p class="score-summary" id="score-summary">Parçayı analiz ettiğinizde 0-100 hazırlık skoru ve özet koçluk notu üretilir.</p>
+          </div>
+        </div>
+
+        <div class="wheel-mini-card">
+          <svg id="wheel" viewBox="-110 -110 220 220"></svg>
+          <div class="wheel-center" id="wheel-center">—</div>
+        </div>
+      </div>
+
+      <div class="compat-bar" id="compat"></div>
+
+      <!-- Technical Telemetry Grid -->
+      <div class="telemetry-grid" id="telemetry-grid"></div>
+
+      <!-- One-Click Preparation / Fixes -->
+      <div class="fixes-card hidden" id="fixes-card">
+        <div class="label">TEK TIK HAZIRLIK (ORİJİNAL DOSYAYI BOZMAZ)</div>
+        <div class="fixes-buttons" id="fixes-buttons">
+          <button class="btn ghost btn-xs" onclick="CueKey.runFix('trim_silence')">✂ Sessizliği Kırp</button>
+          <button class="btn ghost btn-xs" onclick="CueKey.runFix('trim_loop_bars')">🔁 Tam Bar Loop Kes</button>
+          <button class="btn ghost btn-xs" onclick="CueKey.runFix('convert_cbr')">💿 320 CBR MP3</button>
+          <button class="btn ghost btn-xs" onclick="CueKey.runFix('convert_wav')">🎚 44.1kHz WAV</button>
+        </div>
+      </div>
+
+      <!-- Turkish Coaching Feedback Items -->
+      <div class="coaching-section">
+        <div class="label">DJ KOÇLUK &amp; TEKNİK GERİ BİLDİRİM KARNESİ</div>
+        <div class="coaching-list" id="coaching-list">
+          <div class="coaching-empty">Henüz analiz edilmiş bir parça seçilmedi.</div>
+        </div>
       </div>
     </aside>
   </main>
@@ -113,20 +213,19 @@
       <div class="progress"><div class="progress-fill" id="progress-fill"></div></div>
       <span class="progress-text" id="progress-text"></span>
       <button class="errors-chip hidden" id="errors-chip" onclick="CueKey.toggleErrors()">⚠ 0</button>
-      <button class="btn ghost ctrl hidden" id="pause-btn" onclick="CueKey.pauseResume()">⏸ Pause</button>
-      <button class="btn ghost ctrl danger hidden" id="cancel-btn" onclick="CueKey.cancel()">✕ Cancel</button>
+      <button class="btn ghost ctrl hidden" id="pause-btn" onclick="CueKey.pauseResume()">⏸ Duraklat</button>
+      <button class="btn ghost ctrl danger hidden" id="cancel-btn" onclick="CueKey.cancel()">✕ İptal</button>
     </div>
     <div id="errors-panel" class="hidden">
       <div class="errors-head">
-        <span id="errors-title">Errors</span>
-        <button class="btn ghost ctrl" onclick="CueKey.copyErrors()">⧉ Copy</button>
+        <span id="errors-title">Hatalar</span>
+        <button class="btn ghost ctrl" onclick="CueKey.copyErrors()">⧉ Kopyala</button>
         <button class="help-close" onclick="CueKey.toggleErrors()">✕</button>
       </div>
       <div class="errors-list" id="errors-list"></div>
     </div>
     <div class="status-row">
-      <button class="donate-btn" onclick="CueKey.donate()" title="Support CueKey — donations keep it free">♥</button>
-      <div class="status" id="status">Add audio files or pick a rekordbox XML to start.</div>
+      <div class="status" id="status">Başlamak için ses dosyalarını sürükleyip bırakın veya ＋ Dosya / Klasör Seç düğmesini kullanın.</div>
     </div>
   </footer>
 

@@ -41,9 +41,9 @@ def detect_key_from_chroma(chroma_mean: np.ndarray) -> KeyResult:
 
     scores.sort(key=lambda item: item[0], reverse=True)
     best_score, best_key = scores[0]
-    runner_up_score = scores[1][0]
+    runner_up_score, runner_up_key = scores[1]
     confidence = float(np.clip((best_score - runner_up_score) / 0.2, 0.0, 1.0))
-    return KeyResult(key=best_key, confidence=confidence)
+    return KeyResult(key=best_key, confidence=confidence, runner_up=runner_up_key)
 
 
 def detect_key(y: np.ndarray, sr: int) -> KeyResult:
