@@ -21,23 +21,25 @@
 
 ---
 
-## Windows'ta Hızlı Kurulum ve Çalıştırma
+## Windows'ta Kurulum ve Kaldırma
 
-### 1. Ön Gereksinimler (Bir Kez Kurulur)
-- **Python 3.11+**: [python.org/downloads](https://www.python.org/downloads/) *(Kurulumda **"Add Python to PATH"** seçeneğini işaretleyin)*
-- **FFmpeg** *(MP3/M4A okuma ve CBR dönüşümü için önerilir)* — PowerShell veya CMD açıp şu komutu çalıştırın:
-  ```powershell
-  winget install Gyan.FFmpeg
-  ```
+### Seçenek A — Otomatik `Setup.exe` Sihirbazı (Önerilen)
+GitHub Actions üzerindeki **`Build Windows Installer`** iş akışı (`windows-installer.yml`) veya `v*` sürüm etiketleri **`CueKeyDJInspector-Setup-0.10.0.exe`** dosyasını otomatik derler:
+- **Kurulum klasörü seçimi** (varsayılan: `%LOCALAPPDATA%\Programs\CueKey DJ Inspector`, yönetici izni gerektirmez).
+- **Python 3.11+ ve FFmpeg kontrolü** — eksikse `winget` ile otomatik kurulum seçeneği sunar.
+- **Masaüstü & Başlat Menüsü kısayolları** ve **Windows "Program Ekle veya Kaldır"** listesine kayıtlı **Uninstaller** içerir (kaldırırken analiz önbelleğini silmeyi de sorar).
 
-### 2. Tek Tıkla Başlatma (Windows)
-Depoyu klonlayın veya ZIP olarak indirip klasöre çıkartın, ardından **`start_windows.bat`** dosyasına çift tıklayın:
+### Seçenek B — PowerShell Kurulum Sihirbazı (`install_windows.ps1`)
+Depoyu indirip klasör içinde şu komutu çalıştırmanız yeterlidir:
 ```powershell
 git clone https://github.com/hazarsy/cuekey-dj-inspector.git
 cd cuekey-dj-inspector
-start_windows.bat
+powershell -ExecutionPolicy Bypass -File .\install_windows.ps1
 ```
-İlk çalıştırmada `.venv` sanal ortamını otomatik kurar ve tarayıcınızda **`http://127.0.0.1:8765`** adresini açar.
+Klasör seçme penceresi açılır; Python ve FFmpeg kontrol edilip eksikse `winget` ile kurulum önerilir (veya indirme sayfası açılır), `.venv` kurulur, kısayollar oluşturulur ve **Program Ekle veya Kaldır** listesine kaldırıcı (`uninstall_windows.ps1`) eklenir.
+
+### Seçenek C — Taşınabilir Hızlı Başlatma (`start_windows.bat`)
+Kurulum sihirbazı istemiyorsanız doğrudan **`start_windows.bat`** dosyasına çift tıklayabilirsiniz; ilk çalıştırmada `.venv` ortamını otomatik kurar ve tarayıcınızda **`http://127.0.0.1:8765`** adresini açar.
 
 > **İpucu (Büyük Klasörler İçin):** Tarayıcıya sürükle-bırak yapabileceğiniz gibi, üst bardaki **`📁 Yerel Yol Ekle`** düğmesine tıklayıp `C:\Users\Adiniz\Music\Loops` yolunu yapıştırarak dosyaları hiç kopyalamadan doğrudan yerinde analiz edebilirsiniz.
 
