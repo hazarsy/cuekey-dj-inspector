@@ -1,7 +1,9 @@
 import pytest
 
+from cuekey.analysis import tempo
 from cuekey.analysis.tempo import (
     BeatGrid,
+    _window_tempo,
     detect_tempo,
     fold_bpm,
     pick_metrical_level,
@@ -83,3 +85,22 @@ def test_backbeat_accents_do_not_halve_the_tempo(sr: int) -> None:
 def test_downbeats_are_every_fourth_beat() -> None:
     grid = BeatGrid(bpm=120.0, beat_times=np.arange(16, dtype=float))
     assert list(grid.downbeat_times) == [0.0, 4.0, 8.0, 12.0]
+
+
+def _pulse_envelope(bpm: float, sr: int, seconds: float = 8.0) -> np.ndarray:
+    env = np.zeros(int(seconds * sr / 512))
+    for beat in np.arange(0.0, seconds, 60.0 / bpm):
+        index = int(round(beat * sr / 512))
+        if index < env.size:
+            env[index] = 1.0
+    return env
+
+
+def test_window_tempo_follows_a_real_tempo_change(sr: int) -> None:
+    assert abs(_window_tempo(_pulse_envelope(150.0, sr), sr, ref_bpm=120.0) - 150.0) < 1.5
+
+
+def test_window_tempo_prefers_track_tempo_on_a_near_tie(sr: int, monkeypatch) -> None:
+    monkeypatch.setattr(tempo, "estimate_bpm", lambda env, rate: 152.0)
+    monkeypatch.setattr(tempo, "pick_metrical_level", lambda bpm, env, rate: bpm)
+    assert abs(_window_tempo(_pulse_envelope(120.0, sr), sr, ref_bpm=119.0) - 120.0) < 1.0

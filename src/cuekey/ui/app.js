@@ -185,7 +185,7 @@ function buildRow(t) {
     if (t.rhythm && !t.rhythm.is_steady_tempo) {
       const warn = document.createElement("span");
       warn.className = "drift-tag";
-      warn.title = `Tempo Kayması: ±${t.rhythm.drift_bpm_range.toFixed(1)} BPM`;
+      warn.title = `Tempo Kayması: ${t.rhythm.drift_bpm_range.toFixed(1)} BPM yayılım`;
       warn.textContent = "⚡";
       bpmTd.appendChild(warn);
     }
@@ -325,8 +325,8 @@ function renderTelemetry(track) {
       label: "HAM BPM & DRIFT",
       val: `${(r.bpm_raw || track.bpm).toFixed(2)} BPM`,
       sub: r.is_steady_tempo === false
-        ? `❌ Kayma ±${(r.drift_bpm_range || 0).toFixed(2)} BPM`
-        : `✅ Sabit (±${(r.drift_bpm_range || 0).toFixed(2)} BPM) · ÷2:${r.bpm_half || "—"}`,
+        ? `❌ Kayma: ${(r.drift_bpm_range || 0).toFixed(2)} BPM yayılım`
+        : `✅ Sabit (${(r.drift_bpm_range || 0).toFixed(2)} BPM yayılım) · ÷2:${r.bpm_half || "—"}`,
     },
     {
       label: "İLK VURUŞ & BOŞLUK",
