@@ -742,7 +742,14 @@ def run_server(host: str = "127.0.0.1", port: int = 8765, open_browser: bool = T
 
     import uvicorn
 
-    uvicorn.run(create_app(), host=host, port=port, log_level="info")
+    # The classic Windows console prints ANSI colour codes as garbage.
+    uvicorn.run(
+        create_app(),
+        host=host,
+        port=port,
+        log_level="info",
+        use_colors=sys.platform != "win32",
+    )
 
 
 def main(argv: list[str] | None = None) -> None:

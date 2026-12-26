@@ -9,6 +9,8 @@ All notable changes to CueKey are documented here. The format follows
 ## [0.10.1] - 2026-12-26
 
 ### Fixed
+- Lone tempo misreadings (breakdowns, sparse bars) no longer count as drift.
+- Windows console no longer shows raw colour codes.
 - False tempo drift on tracks with a quiet intro: a window where another metrical level wins only marginally now keeps the track tempo, window tempos are measured on the autocorrelation peak, and steady tracks report the window median as BPM. The drift figure is labelled as a spread, not ±.
 - Windows: the console window closed immediately after launch. `start_windows.bat` had unescaped `)` characters inside `IF (...)` blocks, which cmd.exe treats as the end of the block and aborts on.
 - Windows: `install_windows.ps1` never ran on Windows PowerShell 5.1. A UTF-8 em dash in a BOM-less file was decoded with the ANSI code page into a closing quote, so the whole script failed to parse and no Python environment was created.

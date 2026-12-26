@@ -372,6 +372,22 @@ def _peak_bpm(ac: np.ndarray, sr: int, bpm: float) -> float:
     return 60.0 * sr / (_HOP_LENGTH * lag) if weight else bpm
 
 
+def _supported_windows(bpms: list[float], tolerance: float = 0.03) -> list[float]:
+    """Drop lone misreadings: a real tempo change shows up in adjacent windows.
+
+    Breakdowns and sparse intros give scattered one-off values that would
+    otherwise decide the max-min spread of a whole track. If fewer than half of
+    the windows agree with a neighbour, the tempo is genuinely unstable and all
+    of them are kept.
+    """
+    kept = [
+        value
+        for i, value in enumerate(bpms)
+        if any(abs(value - other) <= tolerance * value for other in bpms[max(0, i - 1):i] + bpms[i + 1:i + 2])
+    ]
+    return kept if len(kept) * 2 >= len(bpms) else bpms
+
+
 def _compute_tempo_drift(
     onset_env: np.ndarray,
     sr: int,
@@ -422,7 +438,7 @@ def _compute_tempo_drift(
     if len(window_bpms) < 2:
         return window_bpms, 0.0, 0.0, True
 
-    arr = np.asarray(window_bpms, dtype=float)
+    arr = np.asarray(_supported_windows(window_bpms), dtype=float)
     drift_std = round(float(np.std(arr)), 2)
     drift_range = round(float(np.max(arr) - np.min(arr)), 2)
     is_steady = bool(drift_range <= 1.2 and drift_std <= 0.6)
@@ -524,7 +540,7 @@ def analyze_rhythm(
     # On a steady track the window median is more reliable than the beat grid,
     # which drifts when the tracker loses a quiet intro.
     if is_steady and window_bpms:
-        median = float(np.median(window_bpms))
+        median = float(np.median(_supported_windows(window_bpms)))
         if abs(median - bpm_raw) <= 0.03 * bpm_raw:
             bpm_raw = round(median, 2)
             bpm_snapped = round(snap_bpm(bpm_raw), 2)

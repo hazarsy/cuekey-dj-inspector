@@ -3,6 +3,7 @@ import pytest
 from cuekey.analysis import tempo
 from cuekey.analysis.tempo import (
     BeatGrid,
+    _supported_windows,
     _window_tempo,
     detect_tempo,
     fold_bpm,
@@ -104,3 +105,13 @@ def test_window_tempo_prefers_track_tempo_on_a_near_tie(sr: int, monkeypatch) ->
     monkeypatch.setattr(tempo, "estimate_bpm", lambda env, rate: 152.0)
     monkeypatch.setattr(tempo, "pick_metrical_level", lambda bpm, env, rate: bpm)
     assert abs(_window_tempo(_pulse_envelope(120.0, sr), sr, ref_bpm=119.0) - 120.0) < 1.0
+
+
+def test_lone_misreadings_do_not_count_as_drift() -> None:
+    bpms = [146.0, 158.6, 176.0, 150.0, 150.0, 150.1, 156.8, 150.0, 149.9]
+    assert _supported_windows(bpms) == [150.0, 150.0, 150.1, 150.0, 149.9]
+
+
+def test_sustained_tempo_change_is_kept() -> None:
+    bpms = [120.0, 120.1, 120.0, 132.0, 132.1, 131.9]
+    assert _supported_windows(bpms) == bpms
