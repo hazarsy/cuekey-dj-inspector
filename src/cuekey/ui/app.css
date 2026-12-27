@@ -674,6 +674,40 @@ footer { padding: 10px 20px 13px; }
 .path-input:focus { border-color: var(--accent); }
 .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
 
+/* --------------------------------------------------------- silence review */
+.help-card.modal-lg { width: min(940px, calc(100vw - 48px)); max-height: 92vh; }
+.sil-row { display: flex; align-items: center; gap: 10px; }
+.sil-top { justify-content: space-between; flex-wrap: wrap; margin-bottom: 14px; }
+.sil-name { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; flex: 1 1 260px; }
+.sil-panes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.sil-pane { background: var(--panel); border: 1px solid var(--border); border-radius: 11px; padding: 12px; }
+.sil-amount { margin-left: auto; font-family: var(--mono); font-size: 14px; color: var(--danger); }
+.sil-wave { position: relative; height: 128px; margin-top: 10px; background: rgba(0, 0, 0, 0.35); border-radius: 8px; cursor: ew-resize; touch-action: none; }
+.sil-wave canvas { width: 100%; height: 100%; display: block; border-radius: 8px; }
+.sil-handle { position: absolute; top: -4px; bottom: -4px; width: 2px; margin-left: -1px; background: #fff; pointer-events: none; outline: none; }
+.sil-handle::before { content: ""; position: absolute; top: 50%; left: 50%; width: 10px; height: 30px; transform: translate(-50%, -50%); background: #fff; border-radius: 5px; }
+.sil-handle:focus-visible::before { box-shadow: 0 0 0 3px var(--accent); }
+.sil-handle.off { opacity: 0.3; }
+.sil-scale { justify-content: space-between; margin-top: 7px; color: var(--text-dim); font: 11px var(--mono); }
+.sil-verdict { margin: 8px 0 10px; min-height: 40px; }
+.sil-verdict.ok { color: var(--ok); }
+.sil-verdict.warn { color: var(--warn); }
+.sil-verdict.bad { color: var(--danger); font-weight: 700; }
+.sil-verdict.off { color: var(--text-dim); }
+.sil-actions { flex-wrap: wrap; gap: 6px; }
+.sil-actions .btn.active { border-color: var(--accent-2); color: var(--accent-2); }
+.sil-nudge { display: inline-flex; gap: 6px; margin-left: auto; }
+.sil-hint { color: var(--text-dim); margin: 10px 0 0; }
+.sil-foot { display: flex; align-items: center; gap: 8px; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--border); }
+.sil-foot > div { flex: 1; min-width: 0; }
+.sil-foot p { color: var(--text-dim); margin-top: 3px; }
+.sil-foot .btn { flex: none; }
+@media (max-width: 760px) {
+  .sil-panes { grid-template-columns: 1fr; }
+  .sil-foot { flex-wrap: wrap; }
+  .sil-foot > div { flex-basis: 100%; }
+}
+
 /* ------------------------------------------------------------ drop overlay */
 #drop-overlay {
   position: fixed;

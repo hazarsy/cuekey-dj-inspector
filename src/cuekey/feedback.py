@@ -127,6 +127,7 @@ def build_feedback(analysis: TrackAnalysis, mode: str = "auto") -> FeedbackRepor
 
     # 3. offset: İlk Vuruş & Sessizlik
     leading_sec = rhythm.leading_silence_sec if rhythm is not None else 0.0
+    trailing_sec = rhythm.trailing_silence_sec if rhythm is not None else 0.0
     first_beat_sec = (
         rhythm.first_beat_sec
         if rhythm is not None
@@ -142,7 +143,7 @@ def build_feedback(analysis: TrackAnalysis, mode: str = "auto") -> FeedbackRepor
                 message=(
                     f"Parça başında {leading_sec:.2f} sn sessizlik var; ilk vuruş (Cue 1) "
                     f"{first_beat_sec:.3f} sn noktasında. Play tuşunda gecikme yaşamamak için "
-                    "baştaki sessizliği kırpın veya Hot Cue 1'i ilk vuruşa sabitleyin."
+                    "baştaki sessizliği kontrol edip kesin veya Hot Cue 1'i ilk vuruşa sabitleyin."
                 ),
                 fix_action="trim_silence",
             )
@@ -156,7 +157,9 @@ def build_feedback(analysis: TrackAnalysis, mode: str = "auto") -> FeedbackRepor
                 message=(
                     f"Başlangıç temiz (sessizlik: {leading_sec:.3f} sn). "
                     f"Önerilen Cue 1 / ilk vuruş noktası: {first_beat_sec:.3f} sn."
+                    + (f" Sonda {trailing_sec:.1f} sn sessiz veya çok kısık bölüm var." if trailing_sec > 1.0 else "")
                 ),
+                fix_action="trim_silence" if trailing_sec > 1.0 else None,
             )
         )
 

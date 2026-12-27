@@ -24,7 +24,7 @@ from pathlib import Path
 from typing import Any, Literal
 
 from fastapi import FastAPI, File, HTTPException, UploadFile
-from fastapi.responses import FileResponse, StreamingResponse
+from fastapi.responses import FileResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
@@ -41,6 +41,7 @@ from cuekey.cache import AnalysisCache
 from cuekey.feedback import build_feedback
 from cuekey.models import RhythmMetrics, TrackAnalysis
 from cuekey.prep import apply_fix, fix_loop_bars
+from cuekey.silence import cut_audio, inspect_silence, preview_wav
 from cuekey.tagging import write_tags
 
 AnalysisMode = Literal["auto", "track", "loop"]
@@ -181,6 +182,12 @@ class FixTrackRequest(BaseModel):
     bars: int | None = Field(default=None, ge=1, le=128)
     mode: AnalysisMode = "auto"
     notation: KeyNotation = "camelot"
+
+
+class TrimRequest(BaseModel):
+    track_id: str
+    start: float = Field(default=0.0, ge=0.0)
+    end: float | None = Field(default=None, gt=0.0)
 
 
 class ServerState:
@@ -615,6 +622,55 @@ def create_app(upload_dir: Path | None = None, use_cache: bool = True) -> FastAP
 
         return rich_track_payload(analysis, req.track_id, name=name, notation=req.notation)
 
+    def queued_path(track_id: str) -> Path:
+        with state.lock:
+            path = state.queued.get(track_id)
+        if path is None or not path.exists():
+            raise HTTPException(status_code=404, detail=f"Parça bulunamadı: {track_id}")
+        return path
+
+    def prepared_dir(path: Path) -> Path:
+        preferred = path.parent / "Prepared_DJ_Files"
+        try:
+            preferred.mkdir(parents=True, exist_ok=True)
+            return preferred
+        except OSError:
+            fallback = state.upload_dir / "Prepared_DJ_Files"
+            fallback.mkdir(parents=True, exist_ok=True)
+            return fallback
+
+    @app.get("/api/silence/{track_id}")
+    def api_inspect_silence(track_id: str) -> dict[str, Any]:
+        """Detect only: nothing is written until the user confirms via /api/trim."""
+        path = queued_path(track_id)
+        try:
+            return inspect_silence(path)
+        except Exception as exc:
+            raise HTTPException(status_code=422, detail=f"Sessizlik ölçülemedi: {exc}") from exc
+
+    @app.get("/api/silence/{track_id}/preview")
+    def api_preview_cut(
+        track_id: str, start: float, end: float, fade_in: bool = False, fade_out: bool = False
+    ) -> Response:
+        path = queued_path(track_id)
+        try:
+            clip = preview_wav(path, start, end, fade_in=fade_in, fade_out=fade_out)
+        except Exception as exc:
+            raise HTTPException(status_code=422, detail=f"Önizleme hazırlanamadı: {exc}") from exc
+        return Response(clip, media_type="audio/wav", headers={"Cache-Control": "no-store"})
+
+    @app.post("/api/trim")
+    def api_trim(req: TrimRequest) -> dict[str, Any]:
+        path = queued_path(req.track_id)
+        try:
+            out_path = cut_audio(path, req.start, req.end, output_dir=prepared_dir(path))
+        except Exception as exc:
+            raise HTTPException(status_code=422, detail=f"Kesilemedi: {exc}") from exc
+        return {
+            "track": state.register_file(out_path, display_name=out_path.name),
+            "output_path": str(out_path),
+        }
+
     @app.post("/api/fix")
     def api_fix_track(req: FixTrackRequest) -> dict[str, Any]:
         with state.lock:
@@ -635,13 +691,7 @@ def create_app(upload_dir: Path | None = None, use_cache: bool = True) -> FastAP
                 detail="Bu dönüşüm için FFmpeg gerekli. Kurulum: winget install Gyan.FFmpeg",
             )
 
-        preferred_out_dir = path.parent / "Prepared_DJ_Files"
-        try:
-            preferred_out_dir.mkdir(parents=True, exist_ok=True)
-            output_dir = preferred_out_dir
-        except OSError:
-            output_dir = state.upload_dir / "Prepared_DJ_Files"
-            output_dir.mkdir(parents=True, exist_ok=True)
+        output_dir = prepared_dir(path)
 
         try:
             if req.action == "trim_loop_bars" and req.bars is not None:

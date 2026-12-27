@@ -304,7 +304,7 @@ function dimWheel(track) {
 }
 
 const FIX_LABELS = {
-  trim_silence: "✂ Sessizliği Kırp",
+  trim_silence: "✂ Sessizliği Kontrol Et",
   trim_loop_bars: "🔁 Tam Bar Loop Kes",
   convert_cbr: "💿 320 CBR MP3'e Çevir",
   convert_wav: "🎚 44.1kHz WAV'a Çevir",
@@ -397,7 +397,10 @@ function renderCoaching(track) {
       const fixBtn = document.createElement("button");
       fixBtn.className = "btn btn-xs fix-highlight";
       fixBtn.textContent = FIX_LABELS[item.fix_action] || "Düzelt";
-      fixBtn.addEventListener("click", () => CueKey.runFix(item.fix_action));
+      fixBtn.addEventListener("click", () => {
+        if (item.fix_action === "trim_silence") Silence.open();
+        else CueKey.runFix(item.fix_action);
+      });
       head.appendChild(fixBtn);
     }
 
@@ -1047,6 +1050,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (e.key === "Escape") {
       CueKey.closeHelp();
       CueKey.closePathModal();
+      Silence.close();
     }
   });
 

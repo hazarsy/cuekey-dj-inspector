@@ -23,7 +23,7 @@ param(
 
 $ErrorActionPreference = "Stop"
 $AppName = "CueKey DJ Inspector"
-$AppVersion = "0.10.1"
+$AppVersion = "0.11.0"
 $UninstallRegKey = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\CueKeyDJInspector"
 $ScriptRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
 

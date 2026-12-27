@@ -20,10 +20,10 @@ const HELP_CONTENT = {
       <li><b>9. VBR &amp; Sahte Kalite (Spectral Cutoff):</b> Deck'te beatgrid kayması yapan <b>VBR MP3</b> dosyalarını ve 16 kHz'de kesilen sahte 320 kbps / WAV dönüşümlerini yakalar.</li>
     </ul>
 
-    <h3>Tek Tık Hazırlık Araçları</h3>
+    <h3>Hazırlık Araçları</h3>
     <p class="dim">Düzeltme butonları <b>orijinal dosyanıza asla dokunmaz</b>; yanındaki <code>Prepared_DJ_Files</code> klasörüne temiz kopya üretir ve otomatik yeniden analiz eder:</p>
     <ul>
-      <li><b>✂ Sessizliği Kırp:</b> Baştaki/sondaki ölü boşluğu mikro-fade ile temizler.</li>
+      <li><b>✂ Sessizliği Kontrol Et:</b> Baştaki ve sondaki sessizliği bulur, silinecek yeri kırmızıyla gösterir. Dinleyip çizgiyi kaydırabilirsiniz; siz onaylamadan hiçbir şey kesilmez.</li>
       <li><b>🔁 Tam Bar Loop Kes:</b> Bozuk süreli loop'u en yakın tam bar uzunluğuna ve sıfır-geçişe (çıtlamasız) oturtur.</li>
       <li><b>💿 320 CBR MP3 / 🎚 44.1kHz WAV:</b> VBR veya uyumsuz örnekleme hızındaki dosyaları deck dostu sabit formata dönüştürür.</li>
     </ul>

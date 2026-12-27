@@ -24,7 +24,7 @@
 ## Windows'ta Kurulum ve Kaldırma
 
 ### Seçenek A — Otomatik `Setup.exe` Sihirbazı (Önerilen)
-GitHub Actions üzerindeki **`Build Windows Installer`** iş akışı (`windows-installer.yml`) veya `v*` sürüm etiketleri **`CueKeyDJInspector-Setup-0.10.1.exe`** dosyasını otomatik derler:
+GitHub Actions üzerindeki **`Build Windows Installer`** iş akışı (`windows-installer.yml`) veya `v*` sürüm etiketleri **`CueKeyDJInspector-Setup-0.11.0.exe`** dosyasını otomatik derler:
 - **Kurulum klasörü seçimi** (varsayılan: `%LOCALAPPDATA%\Programs\CueKey DJ Inspector`, yönetici izni gerektirmez).
 - **Python 3.11+ ve FFmpeg kontrolü** — eksikse `winget` ile otomatik kurulum seçeneği sunar.
 - **Masaüstü & Başlat Menüsü kısayolları** ve **Windows "Program Ekle veya Kaldır"** listesine kayıtlı **Uninstaller** içerir (kaldırırken analiz önbelleğini silmeyi de sorar).

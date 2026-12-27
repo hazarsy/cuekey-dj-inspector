@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import math
 import subprocess
-import tempfile
 from pathlib import Path
 
 import numpy as np
@@ -16,6 +15,7 @@ import soundfile as sf
 from scipy.signal import resample_poly
 
 from cuekey.models import TrackAnalysis
+from cuekey.silence import STRICT_DB, _suggest, cut_audio, decode_with_ffmpeg
 
 _CLEAN_BAR_CHOICES = (1, 2, 4, 8, 16, 32)
 _STANDARD_DJ_SRS = (44100, 48000)
@@ -53,25 +53,11 @@ def _read_native_audio(path: Path) -> tuple[np.ndarray, int]:
     except Exception:
         pass
 
-    # Fallback through ffmpeg -> temporary WAV for formats soundfile doesn't decode (e.g. M4A/AAC)
-    with tempfile.NamedTemporaryFile(suffix=".wav", delete=True) as tmp:
-        cmd = [
-            "ffmpeg",
-            "-y",
-            "-v",
-            "error",
-            "-i",
-            str(path),
-            "-vn",
-            "-acodec",
-            "pcm_f32le",
-            tmp.name,
-        ]
-        subprocess.run(cmd, check=True, timeout=60)
-        samples, sr = sf.read(tmp.name, dtype="float32", always_2d=True)
-        if samples.size == 0:
-            raise ValueError(f"Empty decoded audio: {path}")
-        return samples, int(sr)
+    # Formats soundfile doesn't decode (e.g. M4A/AAC)
+    samples, sr = decode_with_ffmpeg(path)
+    if samples.size == 0:
+        raise ValueError(f"Empty decoded audio: {path}")
+    return samples, int(sr)
 
 
 def _ensure_standard_sr(samples: np.ndarray, sr: int) -> tuple[np.ndarray, int]:
@@ -104,61 +90,16 @@ def _apply_micro_fade(samples: np.ndarray, sr: int, fade_ms: float) -> np.ndarra
 
 def trim_leading_trailing_silence(
     path: Path,
-    threshold_db: float = -50.0,
+    threshold_db: float = STRICT_DB,
     output_dir: Path | None = None,
-    output_format: str = "wav",
 ) -> Path:
-    """Trim leading and trailing silence below threshold_db with a 2ms click-free fade."""
+    """Cut only real silence from both ends (no review step; used by the CLI)."""
     src = Path(path)
     if not src.exists():
         raise FileNotFoundError(f"Audio file not found: {src}")
-    fmt = output_format.lower().lstrip(".")
-    if fmt not in ("wav", "mp3"):
-        raise ValueError(f"output_format must be 'wav' or 'mp3', got {output_format!r}")
-
     samples, sr = _read_native_audio(src)
-    thresh_amp = 10.0 ** (float(threshold_db) / 20.0)
-    frame_peak = np.max(np.abs(samples), axis=1)
-    active = np.flatnonzero(frame_peak > thresh_amp)
-
-    if active.size > 0:
-        start_idx = int(active[0])
-        end_idx = int(active[-1]) + 1
-        trimmed = samples[start_idx:end_idx].copy()
-    else:
-        trimmed = samples.copy()
-
-    trimmed, out_sr = _ensure_standard_sr(trimmed, sr)
-    _apply_micro_fade(trimmed, out_sr, fade_ms=2.0)
-
-    if fmt == "wav":
-        out_path = _unique_output_path(src, "_trimmed", ".wav", output_dir)
-        sf.write(str(out_path), trimmed, out_sr, subtype="PCM_16")
-        return out_path
-
-    out_path = _unique_output_path(src, "_trimmed", ".mp3", output_dir)
-    with tempfile.NamedTemporaryFile(suffix=".wav", delete=True) as tmp_wav:
-        sf.write(tmp_wav.name, trimmed, out_sr, subtype="PCM_16")
-        cmd = [
-            "ffmpeg",
-            "-y",
-            "-v",
-            "error",
-            "-i",
-            tmp_wav.name,
-            "-vn",
-            "-ar",
-            str(out_sr),
-            "-codec:a",
-            "libmp3lame",
-            "-b:a",
-            "320k",
-            "-abr",
-            "0",
-            str(out_path),
-        ]
-        subprocess.run(cmd, check=True, timeout=60)
-    return out_path
+    start, end = _suggest(np.max(np.abs(samples), axis=1), sr, float(threshold_db))
+    return cut_audio(src, start / sr, end / sr, output_dir=output_dir)
 
 
 def convert_to_clean_format(
@@ -302,7 +243,7 @@ def apply_fix(
     """Dispatch a feedback fix_action to the corresponding safe preparation helper."""
     src = Path(path)
     if action == "trim_silence":
-        return trim_leading_trailing_silence(src, threshold_db=-50.0, output_dir=output_dir)
+        return trim_leading_trailing_silence(src, output_dir=output_dir)
 
     if action == "convert_cbr":
         target_sr = _choose_clean_sr(src, analysis)

@@ -39,6 +39,78 @@
     </div>
   </header>
 
+  <!-- Silence review: detect, check, then cut -->
+  <div class="modal-backdrop" id="silence-modal">
+    <div class="help-card modal-lg" role="dialog" aria-modal="true" aria-labelledby="sil-title">
+      <div class="help-head">
+        <div class="help-title" id="sil-title">✂ Sessizlik Kontrolü</div>
+        <button class="help-close" onclick="Silence.close()" aria-label="Kapat">✕</button>
+      </div>
+      <div class="help-body">
+        <div class="sil-row sil-top">
+          <span class="sil-name" id="sil-name"></span>
+          <div class="segmented" id="sil-level">
+            <button data-value="strict" class="active" title="-70 dB altı: yalnızca gerçekten sessiz bölüm">Yalnız tam sessizlik</button>
+            <button data-value="quiet" title="-50 dB altı: hışırtı ve sönen kuyruk da dahil">Çok kısık sesi de</button>
+          </div>
+        </div>
+        <div class="sil-panes">
+          <section class="sil-pane">
+            <div class="sil-row">
+              <span class="label">BAŞ</span>
+              <label class="switch"><input type="checkbox" id="sil-head-on" /><span class="slider"></span>Baştan sil</label>
+              <b class="sil-amount" id="sil-head-amount">—</b>
+            </div>
+            <div class="sil-wave" id="sil-head-wave">
+              <canvas id="sil-head-canvas"></canvas>
+              <div class="sil-handle" id="sil-head-handle" role="slider" tabindex="0" aria-label="BAŞ kesim noktası"></div>
+            </div>
+            <div class="sil-row sil-scale"><span id="sil-head-from"></span><span id="sil-head-to"></span></div>
+            <p class="sil-verdict" id="sil-head-verdict"></p>
+            <div class="sil-row sil-actions">
+              <button class="btn ghost btn-xs" id="sil-head-kept">▶ Kesimden sonrası</button>
+              <button class="btn ghost btn-xs" id="sil-head-removed">▶ Silinecek bölüm</button>
+              <span class="sil-nudge" id="sil-head-nudge">
+                <button class="btn ghost btn-xs" data-step="-0.01" title="Çizgiyi 10 ms sola al">◀ 10 ms</button>
+                <button class="btn ghost btn-xs" data-step="0.01" title="Çizgiyi 10 ms sağa al">10 ms ▶</button>
+              </span>
+            </div>
+          </section>
+          <section class="sil-pane">
+            <div class="sil-row">
+              <span class="label">SON</span>
+              <label class="switch"><input type="checkbox" id="sil-tail-on" /><span class="slider"></span>Sondan sil</label>
+              <b class="sil-amount" id="sil-tail-amount">—</b>
+            </div>
+            <div class="sil-wave" id="sil-tail-wave">
+              <canvas id="sil-tail-canvas"></canvas>
+              <div class="sil-handle" id="sil-tail-handle" role="slider" tabindex="0" aria-label="SON kesim noktası"></div>
+            </div>
+            <div class="sil-row sil-scale"><span id="sil-tail-from"></span><span id="sil-tail-to"></span></div>
+            <p class="sil-verdict" id="sil-tail-verdict"></p>
+            <div class="sil-row sil-actions">
+              <button class="btn ghost btn-xs" id="sil-tail-kept">▶ Kesime kadar</button>
+              <button class="btn ghost btn-xs" id="sil-tail-removed">▶ Silinecek bölüm</button>
+              <span class="sil-nudge" id="sil-tail-nudge">
+                <button class="btn ghost btn-xs" data-step="-0.01" title="Çizgiyi 10 ms sola al">◀ 10 ms</button>
+                <button class="btn ghost btn-xs" data-step="0.01" title="Çizgiyi 10 ms sağa al">10 ms ▶</button>
+              </span>
+            </div>
+          </section>
+        </div>
+        <p class="sil-hint">Kırmızı bölüm silinir, çizgiyi sürükleyerek yerini değiştirebilirsiniz. Kısık sesler görünsün diye büyütülmüş çizilir.</p>
+        <div class="sil-foot">
+          <div>
+            <b id="sil-total"></b>
+            <p id="sil-note"></p>
+          </div>
+          <button class="btn ghost" onclick="Silence.close()">Vazgeç</button>
+          <button class="btn primary" id="sil-confirm" onclick="Silence.confirm()">✂ Onayla ve Kes</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- Local Windows Path Modal -->
   <div id="path-modal" class="modal-backdrop">
     <div class="help-card modal-sm">
@@ -189,9 +261,9 @@
 
       <!-- One-Click Preparation / Fixes -->
       <div class="fixes-card hidden" id="fixes-card">
-        <div class="label">TEK TIK HAZIRLIK (ORİJİNAL DOSYAYI BOZMAZ)</div>
+        <div class="label">HAZIRLIK (ORİJİNAL DOSYAYI BOZMAZ)</div>
         <div class="fixes-buttons" id="fixes-buttons">
-          <button class="btn ghost btn-xs" onclick="CueKey.runFix('trim_silence')">✂ Sessizliği Kırp</button>
+          <button class="btn ghost btn-xs" onclick="Silence.open()">✂ Sessizliği Kontrol Et</button>
           <button class="btn ghost btn-xs" onclick="CueKey.runFix('trim_loop_bars')">🔁 Tam Bar Loop Kes</button>
           <button class="btn ghost btn-xs" onclick="CueKey.runFix('convert_cbr')">💿 320 CBR MP3</button>
           <button class="btn ghost btn-xs" onclick="CueKey.runFix('convert_wav')">🎚 44.1kHz WAV</button>
@@ -231,5 +303,6 @@
 
   <script src="help.js"></script>
   <script src="app.js"></script>
+  <script src="silence.js"></script>
 </body>
 </html>
