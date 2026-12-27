@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>CueKey DJ Inspector — Parça & Loop Denetleyici</title>
   <link rel="stylesheet" href="app.css" />
+  <link rel="icon" type="image/png" href="icon.png" />
 </head>
 <body>
   <div id="drop-overlay"><div class="drop-card">⤓&nbsp;&nbsp;Ses dosyalarını buraya sürükleyip bırakın</div></div>
@@ -34,10 +35,48 @@
       <button class="btn ghost" onclick="CueKey.openPathModal()" title="Windows klasör veya dosya yolunu kopyalamadan doğrudan kuyruğa ekle">📁 Yerel Yol Ekle</button>
       <button class="btn ghost" onclick="CueKey.exportData('csv')" title="Tabloyu CSV olarak indir">⬇ CSV</button>
       <button class="btn ghost" onclick="CueKey.exportData('json')" title="Tüm analiz detaylarını JSON olarak indir">⬇ JSON</button>
+      <button class="btn ghost" onclick="Report.open()" title="Sorun raporu hazırla; göndermeden önce görürsünüz">🐞 Hata Bildir</button>
       <button class="btn ghost help-btn" onclick="CueKey.openHelp()" title="Yardım &amp; DJ Rehberi">?</button>
       <span class="version" id="version"></span>
     </div>
   </header>
+
+  <div class="offline hidden" id="offline" role="alert">
+    <b>Programla bağlantı koptu.</b> Bu pencereyi kapatıp CueKey'i yeniden açın.
+    <button class="btn btn-xs" onclick="Report.open()">Hata Bildir</button>
+  </div>
+
+  <div class="toast hidden" id="toast" role="alert">
+    <div class="toast-text">
+      <b id="toast-title"></b>
+      <p id="toast-detail"></p>
+    </div>
+    <button class="btn btn-xs" onclick="Report.open()">Hata Bildir</button>
+    <button class="help-close" onclick="Report.dismiss()" aria-label="Uyarıyı kapat">✕</button>
+  </div>
+
+  <!-- Problem report: shown first, sent only by the user -->
+  <div class="modal-backdrop" id="report-modal">
+    <div class="help-card" role="dialog" aria-modal="true" aria-labelledby="report-title">
+      <div class="help-head">
+        <div class="help-title" id="report-title">🐞 Hata Bildir</div>
+        <button class="help-close" onclick="Report.close()" aria-label="Kapat">✕</button>
+      </div>
+      <div class="help-body">
+        <label class="report-label" for="report-what">Ne yaparken, ne oldu?</label>
+        <textarea id="report-what" rows="3" placeholder="Örnek: Klasör ekleyip Analiz Et'e bastım, ikinci parçada takıldı."></textarea>
+        <div class="report-label">Raporun tamamı</div>
+        <pre id="report-preview" tabindex="0"></pre>
+        <p class="report-privacy">Hiçbir şey kendiliğinden gönderilmez. Parça adları ve kullanıcı adınız gizlenir. GitHub'a yapıştırdığınız rapor herkese açık olur, önce göz atın.</p>
+        <p class="report-note" id="report-note" role="status"></p>
+        <div class="modal-actions">
+          <button class="btn ghost" onclick="Report.save()">Dosya olarak kaydet</button>
+          <button class="btn ghost" onclick="Report.copy()">Kopyala</button>
+          <button class="btn primary" onclick="Report.github()">Kopyala ve GitHub'ı aç</button>
+        </div>
+      </div>
+    </div>
+  </div>
 
   <!-- Silence review: detect, check, then cut -->
   <div class="modal-backdrop" id="silence-modal">
@@ -301,6 +340,7 @@
     </div>
   </footer>
 
+  <script src="report.js"></script>
   <script src="help.js"></script>
   <script src="app.js"></script>
   <script src="silence.js"></script>

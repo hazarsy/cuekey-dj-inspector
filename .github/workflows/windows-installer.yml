@@ -48,9 +48,26 @@ jobs:
             Start-Sleep -Seconds 2
             try { $info = Invoke-RestMethod http://127.0.0.1:8765/api/info; break } catch {}
           }
-          taskkill /T /F /PID $app.Id | Out-Null
+          $log = "$env:LOCALAPPDATA\CueKey\cuekey.log"
+          foreach ($i in 1..60) {
+            if ((Test-Path $log) -and (Select-String -Path $log -Pattern 'window connected' -Quiet)) { break }
+            Start-Sleep -Seconds 1
+          }
+          if (Test-Path $log) { Get-Content $log -Tail 30 }
           if (-not $info) { throw "start_windows.bat did not bring the app up" }
           Write-Host "App is up, version $($info.version)"
+          $windows = @(Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -like '*--app=http://127.0.0.1*' -and $_.CommandLine -notlike '*--type=*' })
+          if (-not $windows) { throw "The app window was not opened" }
+          if (-not (Select-String -Path $log -Pattern 'window connected' -Quiet)) { throw "The app window did not load the page" }
+          if (-not $app.WaitForExit(20000)) { throw "The console did not close by itself" }
+          # Closing the window must also end the hidden process.
+          Get-Process -Id $windows.ProcessId | ForEach-Object { $_.CloseMainWindow() | Out-Null }
+          foreach ($i in 1..40) {
+            Start-Sleep -Seconds 1
+            try { Invoke-RestMethod http://127.0.0.1:8765/api/info -TimeoutSec 2 | Out-Null } catch { break }
+            if ($i -eq 40) { throw "The program kept running after its window was closed" }
+          }
+          Write-Host "Window opened, loaded and closed cleanly"
           exit 0
 
       - name: Upload Setup.exe artifact

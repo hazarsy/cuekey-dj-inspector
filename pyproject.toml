@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "cuekey"
-version = "0.11.0"
+version = "0.12.0"
 description = "DJ Track & Loop Inspector: BPM, drift, loop bar check, key/Camelot, LUFS/quality, Turkish DJ coaching feedback, and one-click audio prep (forked from Supercarlillos/cuekey)."
 readme = "README.md"
 license = { text = "PolyForm-Noncommercial-1.0.0" }
@@ -50,6 +50,7 @@ dev = [
 [project.scripts]
 cuekey = "cuekey.cli:main"
 cuekey-web = "cuekey.server:main"
+cuekey-desktop = "cuekey.desktop:main"
 
 [project.gui-scripts]
 cuekey-gui = "cuekey.gui:main"

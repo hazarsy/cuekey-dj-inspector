@@ -1,6 +1,7 @@
 /* CueKey DJ Inspector — dark club UI with Turkish coaching drawer, player, telemetry & 1-click fixes. */
 
 :root {
+  color-scheme: dark;
   --bg: #0b0c10;
   --bg-glow-1: rgba(124, 92, 255, 0.11);
   --bg-glow-2: rgba(52, 211, 192, 0.07);
@@ -673,6 +674,37 @@ footer { padding: 10px 20px 13px; }
 }
 .path-input:focus { border-color: var(--accent); }
 .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+
+/* --------------------------------------------------- errors & problem report */
+.toast {
+  position: fixed; right: 20px; bottom: 64px; z-index: 70;
+  display: flex; align-items: center; gap: 12px;
+  width: min(460px, calc(100vw - 40px)); padding: 12px 14px;
+  background: #241820; border: 1px solid var(--danger); border-radius: 11px;
+  box-shadow: 0 14px 44px rgba(0, 0, 0, 0.55);
+}
+.toast-text { flex: 1; min-width: 0; user-select: text; }
+.toast-text p { color: var(--text-dim); margin-top: 2px; overflow-wrap: anywhere; max-height: 5.8em; overflow-y: auto; }
+.toast .btn { flex: none; }
+.offline {
+  position: fixed; inset: 0 0 auto; z-index: 80; padding: 10px 20px;
+  background: var(--danger); color: #1c0a10; text-align: center;
+}
+.offline .btn { margin-left: 10px; background: #1c0a10; color: #fff; }
+.report-label { display: block; font-weight: 700; margin: 12px 0 6px; }
+.report-label:first-child { margin-top: 0; }
+#report-what {
+  width: 100%; resize: vertical; padding: 9px 11px; font: inherit; color: var(--text);
+  background: rgba(0, 0, 0, 0.35); border: 1px solid var(--border); border-radius: 8px;
+}
+#report-what:focus-visible { outline: 2px solid var(--accent); }
+#report-preview {
+  max-height: 260px; overflow: auto; padding: 10px 12px; white-space: pre-wrap; overflow-wrap: anywhere;
+  font: 11.5px/1.5 var(--mono); color: var(--text-dim); user-select: text;
+  background: rgba(0, 0, 0, 0.35); border: 1px solid var(--border); border-radius: 8px;
+}
+.report-privacy { color: var(--text-dim); margin-top: 10px; }
+.report-note { color: var(--accent-2); margin-top: 6px; min-height: 1.55em; }
 
 /* --------------------------------------------------------- silence review */
 .help-card.modal-lg { width: min(940px, calc(100vw - 48px)); max-height: 92vh; }

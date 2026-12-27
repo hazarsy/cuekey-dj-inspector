@@ -24,7 +24,7 @@
 ## Windows'ta Kurulum ve Kaldırma
 
 ### Seçenek A — Otomatik `Setup.exe` Sihirbazı (Önerilen)
-GitHub Actions üzerindeki **`Build Windows Installer`** iş akışı (`windows-installer.yml`) veya `v*` sürüm etiketleri **`CueKeyDJInspector-Setup-0.11.0.exe`** dosyasını otomatik derler:
+GitHub Actions üzerindeki **`Build Windows Installer`** iş akışı (`windows-installer.yml`) veya `v*` sürüm etiketleri **`CueKeyDJInspector-Setup-0.12.0.exe`** dosyasını otomatik derler:
 - **Kurulum klasörü seçimi** (varsayılan: `%LOCALAPPDATA%\Programs\CueKey DJ Inspector`, yönetici izni gerektirmez).
 - **Python 3.11+ ve FFmpeg kontrolü** — eksikse `winget` ile otomatik kurulum seçeneği sunar.
 - **Masaüstü & Başlat Menüsü kısayolları** ve **Windows "Program Ekle veya Kaldır"** listesine kayıtlı **Uninstaller** içerir (kaldırırken analiz önbelleğini silmeyi de sorar).
@@ -39,7 +39,7 @@ powershell -ExecutionPolicy Bypass -File .\install_windows.ps1
 Klasör seçme penceresi açılır; Python ve FFmpeg kontrol edilip eksikse `winget` ile kurulum önerilir (veya indirme sayfası açılır), `.venv` kurulur, kısayollar oluşturulur ve **Program Ekle veya Kaldır** listesine kaldırıcı (`uninstall_windows.ps1`) eklenir.
 
 ### Seçenek C — Taşınabilir Hızlı Başlatma (`start_windows.bat`)
-Kurulum sihirbazı istemiyorsanız doğrudan **`start_windows.bat`** dosyasına çift tıklayabilirsiniz; ilk çalıştırmada `.venv` ortamını otomatik kurar ve tarayıcınızda **`http://127.0.0.1:8765`** adresini açar.
+Kurulum sihirbazı istemiyorsanız doğrudan **`start_windows.bat`** dosyasına çift tıklayabilirsiniz; ilk çalıştırmada `.venv` ortamını otomatik kurar ve programı kendi penceresinde açar.
 
 > **İpucu (Büyük Klasörler İçin):** Tarayıcıya sürükle-bırak yapabileceğiniz gibi, üst bardaki **`📁 Yerel Yol Ekle`** düğmesine tıklayıp `C:\Users\Adiniz\Music\Loops` yolunu yapıştırarak dosyaları hiç kopyalamadan doğrudan yerinde analiz edebilirsiniz.
 

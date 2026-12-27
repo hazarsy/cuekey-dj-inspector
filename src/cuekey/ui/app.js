@@ -20,6 +20,7 @@ const state = {
   paused: false,
   cancelled: false,
   errors: [],
+  runErrors: [], // failures of the current analysis run
   tapTimes: [],
   ffmpegAvailable: true,
 };
@@ -544,10 +545,20 @@ function setProgress() {
   $("progress-text").textContent = state.total ? `${state.done} / ${state.total} · %${pct}` : "";
 }
 
-function setStatus(text) { $("status").textContent = text; }
+function setStatus(text) {
+  $("status").textContent = text;
+  if (text) Report.note(text);
+}
+
+/* Errors go to the status line and to a notice that stays until dismissed. */
+function showError(title, err) {
+  $("status").textContent = `${title}: ${err.message}`;
+  Report.error(title, err.message);
+}
 
 function recordError(name, message) {
   state.errors.push({ name, message });
+  state.runErrors.push({ name, message });
   const chip = $("errors-chip");
   chip.textContent = `⚠ ${state.errors.length}`;
   chip.classList.remove("hidden");
@@ -600,12 +611,13 @@ async function uploadBrowserFiles(fileList) {
       setStatus("Desteklenen yeni bir ses dosyası bulunamadı.");
     }
   } catch (err) {
-    setStatus(`Dosya yükleme hatası: ${err.message}`);
+    showError("Dosya yüklenemedi", err);
   }
 }
 
 async function runBrowserAnalysisQueue(pending) {
   setBusy(true);
+  state.runErrors = [];
   state.total = pending.length;
   state.done = 0;
   setProgress();
@@ -644,9 +656,12 @@ async function runBrowserAnalysisQueue(pending) {
   }
 
   await Promise.all(Array.from({ length: concurrency }, () => worker()));
+  const failed = state.runErrors.length;
+  const failedText = failed ? ` ${failed} parça analiz edilemedi.` : "";
+  const succeeded = state.done - failed;
   const msg = state.cancelled
-    ? `İptal edildi — ${state.done} / ${state.total} parça tamamlandı.`
-    : `${state.done} parça analiz edildi ve DJ koçluk karnesi hazırlandı.`;
+    ? `İptal edildi — ${succeeded} / ${state.total} parça tamamlandı.${failedText}`
+    : `${succeeded ? `${succeeded} parça analiz edildi ve DJ koçluk karnesi hazırlandı.` : ""}${failedText}`.trim();
   CueKey.onEvent({ type: "done", message: msg });
 }
 
@@ -687,11 +702,19 @@ const CueKey = {
         setProgress();
         upsertTrack({ id: event.id, name: event.name, error: true });
         recordError(event.name, event.message);
+        if (state.selectedId === event.id) selectTrack(event.id);
         break;
       case "done":
         setBusy(false);
         setProgress();
         setStatus(event.message);
+        if (state.runErrors.length) {
+          const [first] = state.runErrors;
+          Report.error(
+            state.runErrors.length === 1 ? "Bir parça analiz edilemedi" : `${state.runErrors.length} parça analiz edilemedi`,
+            `${first.name}: ${first.message}`,
+          );
+        }
         break;
       case "fatal":
         setBusy(false);
@@ -756,7 +779,7 @@ const CueKey = {
         setStatus("Belirtilen yolda desteklenen ses dosyası bulunamadı.");
       }
     } catch (err) {
-      setStatus(`Yerel yol ekleme hatası: ${err.message}`);
+      showError("Yol eklenemedi", err);
     }
   },
 
@@ -885,7 +908,7 @@ const CueKey = {
       selectTrack(trackId);
       setStatus(`BPM ${newBpm.toFixed(2)} olarak güncellendi ve Loop / Koçluk karnesi yeniden hesaplandı.`);
     } catch (err) {
-      setStatus(`BPM güncelleme hatası: ${err.message}`);
+      showError("BPM güncellenemedi", err);
     }
   },
 
@@ -910,7 +933,7 @@ const CueKey = {
       selectTrack(data.new_track.id);
       setStatus(`Hazır dosya oluşturuldu: ${data.output_path}`);
     } catch (err) {
-      setStatus(`Düzeltme hatası: ${err.message}`);
+      showError("Düzeltme uygulanamadı", err);
     }
   },
 
@@ -1004,6 +1027,11 @@ function setHelpLanguage(lang) {
     b.classList.toggle("active", b.dataset.value === lang);
   }
 }
+
+// Closing the window ends the program, so do not drop a running analysis silently.
+window.addEventListener("beforeunload", (e) => {
+  if (state.busy) e.preventDefault();
+});
 
 document.addEventListener("DOMContentLoaded", async () => {
   buildWheel();

@@ -18,12 +18,13 @@ echo   CueKey DJ Inspector - Windows
 echo ========================================================
 echo.
 
+set "RETRIED="
+
 if not exist "%READY%" goto INSTALL
-"%VENV_PY%" -c "import fastapi, uvicorn, soundfile" >nul 2>nul
-if errorlevel 1 goto INSTALL
 goto START
 
 :INSTALL
+set "RETRIED=1"
 echo Gerekli bilesenler hazirlaniyor. Ilk seferde birkac dakika surebilir,
 echo internet baglantisi gerekir. Lutfen bu pencereyi kapatmayin.
 echo.
@@ -31,19 +32,23 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0install_windows.ps
 if not exist "%READY%" goto INSTALL_FAILED
 
 :START
-where ffmpeg >nul 2>nul
-if errorlevel 1 echo [UYARI] FFmpeg bulunamadi. WAV/FLAC/AIFF calisir; M4A ve donusturme icin: winget install Gyan.FFmpeg
+echo CueKey aciliyor. Program kendi penceresinde acilinca bu pencere kapanir.
+"%VENV_PY%" -m cuekey.desktop
+set "RESULT=%ERRORLEVEL%"
+if "%RESULT%"=="0" exit /b 0
+rem 1 = program baslarken hata verdi. Digerleri = Python ya da kutuphaneler eksik,
+rem bu durumda kurulum bir kez onarilir.
+if "%RESULT%"=="1" goto START_FAILED
+if not defined RETRIED goto INSTALL
+
+:START_FAILED
 echo.
-echo Uygulama baslatiliyor, tarayicinizda kendiliginden acilacak:
-echo     http://127.0.0.1:8765
-echo Program acikken bu pencereyi kapatmayin. Kapatmak icin Ctrl+C.
+echo [HATA] CueKey baslatilamadi. Kod: %RESULT%
+echo Ayrinti:
+echo     "%LOCALAPPDATA%\CueKey\cuekey.log"
 echo.
-"%VENV_PY%" -m cuekey.server --host 127.0.0.1 --port 8765
-echo.
-echo Uygulama durdu. Kod: %ERRORLEVEL%
-echo Beklenmedik bir durumsa yukaridaki mesajin ekran goruntusunu alin.
 pause
-exit /b 0
+exit /b 1
 
 :INSTALL_FAILED
 echo.

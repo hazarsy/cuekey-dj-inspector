@@ -6,6 +6,13 @@ All notable changes to CueKey are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-27
+
+### Added
+- CueKey opens in its own window (Edge/Chrome app mode) instead of a browser tab. No console stays on screen and closing the window ends the program.
+- Errors appear as a notice that stays until dismissed, and losing the connection to the program is shown.
+- "Hata Bildir" prepares a problem report with version details, recent events and the log. Track names and the user name are masked, and nothing is sent automatically.
+
 ## [0.11.0] - 2026-12-27
 
 ### Added

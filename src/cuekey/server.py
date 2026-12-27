@@ -10,8 +10,10 @@ audio streaming for the built-in deck preview.
 from __future__ import annotations
 
 import argparse
+import asyncio
 from dataclasses import asdict, replace
 import json
+import logging
 import mimetypes
 import os
 import re
@@ -23,14 +25,17 @@ import time
 from pathlib import Path
 from typing import Any, Literal
 
-from fastapi import FastAPI, File, HTTPException, UploadFile
+from fastapi import FastAPI, File, HTTPException, Request, UploadFile
+from fastapi.exception_handlers import http_exception_handler
 from fastapi.responses import FileResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from cuekey import __version__
 from cuekey.analysis.loop_check import analyze_loop
+from cuekey import report
 from cuekey.analyzer import (
+    _default_log_dir,
     _isolate_numba_cache,
     analyze_file,
     analyze_many,
@@ -38,6 +43,7 @@ from cuekey.analyzer import (
 )
 from cuekey.audio import SUPPORTED_EXTENSIONS, is_supported, load_audio
 from cuekey.cache import AnalysisCache
+from cuekey.desktop import log_path
 from cuekey.feedback import build_feedback
 from cuekey.models import RhythmMetrics, TrackAnalysis
 from cuekey.prep import apply_fix, fix_loop_bars
@@ -47,6 +53,8 @@ from cuekey.tagging import write_tags
 AnalysisMode = Literal["auto", "track", "loop"]
 KeyNotation = Literal["camelot", "openkey", "standard"]
 FixAction = Literal["trim_silence", "convert_cbr", "convert_wav", "trim_loop_bars"]
+
+log = logging.getLogger("cuekey.server")
 
 _UNSAFE_FILENAME_RE = re.compile(r'[<>:"/\\|?*\x00-\x1f]+')
 
@@ -188,6 +196,26 @@ class TrimRequest(BaseModel):
     track_id: str
     start: float = Field(default=0.0, ge=0.0)
     end: float | None = Field(default=None, gt=0.0)
+
+
+class ReportRequest(BaseModel):
+    events: list[str] = Field(default_factory=list, max_length=100)
+
+
+class Presence:
+    """How many pages are open; lets the windowless process know when to quit."""
+
+    def __init__(self) -> None:
+        self.count = 0
+        self.last_seen: float | None = None  # monotonic time of the last change
+
+    def enter(self) -> None:
+        self.count += 1
+        self.last_seen = time.monotonic()
+
+    def leave(self) -> None:
+        self.count -= 1
+        self.last_seen = time.monotonic()
 
 
 class ServerState:
@@ -356,10 +384,47 @@ def create_app(upload_dir: Path | None = None, use_cache: bool = True) -> FastAP
     )
     state = ServerState(upload_dir=upload_dir, use_cache=use_cache)
     app.state.cuekey = state
+    presence = Presence()
+    app.state.presence = presence
+
+    @app.exception_handler(HTTPException)
+    async def log_failures(request: Request, exc: HTTPException) -> Response:
+        # Handled errors reach the user as one sentence; keep the cause for reports.
+        if exc.__cause__ is not None:
+            log.error("%s %s: %s", request.method, request.url.path, exc.detail, exc_info=exc.__cause__)
+        return await http_exception_handler(request, exc)
+
+    @app.get("/api/alive")
+    async def api_alive() -> StreamingResponse:
+        async def beat():
+            presence.enter()
+            try:
+                while True:
+                    yield ": ok\n\n"
+                    await asyncio.sleep(5)
+            finally:
+                presence.leave()
+
+        return StreamingResponse(beat(), media_type="text/event-stream", headers={"Cache-Control": "no-store"})
+
+    @app.post("/api/report")
+    def api_report(req: ReportRequest) -> dict[str, str]:
+        """Text for the user to read; sending it is entirely up to them."""
+        with state.lock:
+            names = list(state.names.values())
+        return {"text": report.build_report(req.events, names, log_path(), _default_log_dir())}
+
+    @app.post("/api/open-issues")
+    def api_open_issues() -> dict[str, bool]:
+        # Opened from here so that it lands in the user's normal, signed-in browser.
+        import webbrowser
+
+        return {"opened": webbrowser.open(report.ISSUES_URL)}
 
     @app.get("/api/info")
     def api_info() -> dict[str, Any]:
         return {
+            "app": "cuekey",
             "version": __version__,
             "platform": sys.platform,
             "ffmpeg_available": shutil.which("ffmpeg") is not None,

@@ -186,7 +186,7 @@ const Silence = (() => {
       if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
       info = data;
     } catch (err) {
-      setStatus(`Sessizlik kontrolü açılamadı: ${err.message}`);
+      showError("Sessizlik kontrolü açılamadı", err);
       return;
     }
     trackId = track.id;
@@ -234,6 +234,7 @@ const Silence = (() => {
       saving = false;
       render();
       $("sil-note").textContent = err.message;
+      Report.note(`HATA: Kesilemedi | ${err.message}`);
     }
   }
 
