@@ -6,7 +6,15 @@ import pytest
 
 from cuekey import ffmpeg_tool as tool
 
-TABLE = "Name   Id          Version Available Source\n----\nFFmpeg Gyan.FFmpeg 8.0     8.1       winget\n"
+FOUND = "Name   Id          Version\n-----\nFFmpeg Gyan.FFmpeg 10.0\n"
+
+
+def _installed(version: str) -> str:
+    return (
+        "Name              Id                     Version Source\n-----\n"
+        "FFmpeg Essentials Gyan.FFmpeg.Essentials 7.0     winget\n"
+        f"FFmpeg            Gyan.FFmpeg            {version} winget\n"
+    )
 
 
 def _fake(monkeypatch, **results):
@@ -14,8 +22,7 @@ def _fake(monkeypatch, **results):
 
     def run(command, timeout):
         calls.append(command)
-        name = "upgradable" if "--upgrade-available" in command else command[1]
-        return results[name]
+        return results[command[1]]
 
     monkeypatch.setattr(tool, "_run", run)
     monkeypatch.setattr(tool, "winget_available", lambda: True)
@@ -26,10 +33,10 @@ def _fake(monkeypatch, **results):
     ("results", "available", "text"),
     [
         ({"search": (1, "offline")}, False, "denetlenemedi"),
-        ({"search": (0, ""), "list": (tool._NOT_FOUND, "")}, False, "winget ile kurulmamış"),
-        ({"search": (0, ""), "list": (0, TABLE), "upgradable": (1, "")}, False, "denetlenemedi"),
-        ({"search": (0, ""), "list": (0, TABLE), "upgradable": (tool._NOT_FOUND, "")}, False, "güncel."),
-        ({"search": (0, ""), "list": (0, TABLE), "upgradable": (0, TABLE)}, True, "8.1"),
+        ({"search": (0, FOUND), "list": (1, "")}, False, "denetlenemedi"),
+        ({"search": (0, FOUND), "list": (tool._NOT_FOUND, "")}, False, "winget ile kurulmamış"),
+        ({"search": (0, FOUND), "list": (0, _installed("10.0"))}, False, "güncel (10.0)"),
+        ({"search": (0, FOUND), "list": (0, _installed("9.1"))}, True, "10.0"),
     ],
 )
 def test_check_update(monkeypatch, results, available, text) -> None:

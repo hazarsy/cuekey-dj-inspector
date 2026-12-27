@@ -102,27 +102,35 @@ def check_update() -> tuple[bool, str | None, str]:
     if not winget_available():
         return False, None, "Bu sistemde winget yok, güncelleme denetlenemiyor."
     try:
-        if _run(["winget", "search", *_SOURCE], _QUERY_TIMEOUT)[0] != 0:
+        code, output = _run(["winget", "search", *_SOURCE], _QUERY_TIMEOUT)
+        latest = _listed_version(output)
+        if code != 0 or latest is None:
             return False, None, unknown
-        code, output = _run(["winget", "list", *_SOURCE], _QUERY_TIMEOUT)
-        if code == _NOT_FOUND:
-            return False, None, "Bu FFmpeg winget ile kurulmamış, güncel olup olmadığı buradan anlaşılamıyor."
-        if code != 0 or PACKAGE not in output:
-            return False, None, unknown
-        code, output = _run(["winget", "list", *_SOURCE, "--upgrade-available"], _QUERY_TIMEOUT)
+        # By name: winget does not find this installed package by its --id.
+        code, output = _run(["winget", "list", "--name", "FFmpeg", "--accept-source-agreements"], _QUERY_TIMEOUT)
     except (OSError, subprocess.SubprocessError):
         return False, None, unknown
-    if code == _NOT_FOUND:
-        return False, None, "FFmpeg güncel."
-    if code != 0:
+    if code not in (0, _NOT_FOUND):
         return False, None, unknown
+    installed = _listed_version(output)
+    if installed is None:
+        return False, None, "Bu FFmpeg winget ile kurulmamış, güncel olup olmadığı buradan anlaşılamıyor."
+    if _version_key(latest) > _version_key(installed):
+        return True, latest, f"Yeni FFmpeg sürümü var: {latest} (kurulu olan {installed})."
+    return False, None, f"FFmpeg güncel ({installed})."
+
+
+def _listed_version(output: str) -> str | None:
+    """Version column of the exact package in a winget table."""
     for line in output.splitlines():
-        if PACKAGE in line:
-            # Id, installed version, available version (the source column is optional).
-            columns = line.split(PACKAGE, 1)[1].split()
-            latest = columns[1] if len(columns) >= 2 and columns[1].lower() != "winget" else None
-            return True, latest, f"Yeni FFmpeg sürümü var: {latest}." if latest else "Yeni bir FFmpeg sürümü var."
-    return False, None, "FFmpeg güncel."
+        columns = line.split()
+        if PACKAGE in columns[:-1]:
+            return columns[columns.index(PACKAGE) + 1]
+    return None
+
+
+def _version_key(version: str) -> tuple[int, ...]:
+    return tuple(int(part) for part in re.findall(r"\d+", version))
 
 
 def _last_message(output: str) -> str:
@@ -139,10 +147,12 @@ def install_or_update() -> str:
         raise FfmpegError("FFmpeg kurulumu zaten sürüyor, bitmesini bekleyin.")
     try:
         updating = installed_version()[0] is not None
-        command = ["winget", "upgrade" if updating else "install", *_SOURCE, "--silent"]
+        # "install" also replaces an older version; "upgrade" looks the package up
+        # by --id among the installed ones and does not find it.
+        command = ["winget", "install", *_SOURCE, "--silent"]
         command += ["--accept-package-agreements", "--disable-interactivity"]
         elevated = is_elevated()
-        if elevated and not updating:
+        if elevated:
             # winget refuses per-user packages from an administrator process.
             command += ["--scope", "machine"]
         try:
@@ -153,11 +163,10 @@ def install_or_update() -> str:
             raise FfmpegError(f"winget çalıştırılamadı: {exc}") from exc
         refresh_path()
         if code != 0:
-            manual = f"winget {'upgrade' if updating else 'install'} {PACKAGE}"
             reason = "CueKey yönetici olarak çalıştığı için winget izin vermemiş olabilir. " if elevated else ""
             raise FfmpegError(
                 f"FFmpeg {'güncellenemedi' if updating else 'kurulamadı'}. {reason}"
-                f"Yönetici olmayan bir PowerShell penceresinde şunu çalıştırın: {manual} "
+                f"Yönetici olmayan bir PowerShell penceresinde şunu çalıştırın: {MANUAL_COMMAND} "
                 f"(winget: {_last_message(output) or 'açıklama yok'}, kod 0x{code:08X})"
             )
         version = installed_version()[0]
