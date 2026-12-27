@@ -89,11 +89,16 @@ jobs:
         run: |
           $py = "$env:RUNNER_TEMP\CueKey DJ Inspector\.venv\Scripts\python.exe"
           $env:PYTHONUTF8 = "1"
-          winget uninstall --id Gyan.FFmpeg --exact --silent --disable-interactivity --accept-source-agreements | Select-Object -Last 1
+          # winget does not find the installed package by --id, so remove it by name.
+          winget uninstall --name FFmpeg --silent --disable-interactivity --accept-source-agreements
           winget list --name FFmpeg --accept-source-agreements
+          if (Get-ChildItem "$env:ProgramFiles\WinGet\Packages\Gyan.FFmpeg*\*\bin\ffmpeg.exe" -ErrorAction SilentlyContinue) { throw "The full build is still installed" }
           $env:Path = "$env:SystemRoot\System32;$env:LOCALAPPDATA\Microsoft\WindowsApps"
-          & $py -c "from cuekey import ffmpeg_tool as f; print(f.install_or_update()); v = f.installed_version(); print(v); assert v[0]; r = f.check_update(); print(r); assert 'FFmpeg güncel (' in r[2]; r = f.install_or_update(); print(r); assert 'güncellenemedi' not in r; print(f._winget_bin_dirs())"
-          exit $LASTEXITCODE
+          & $py -c "from cuekey import ffmpeg_tool as f; print(f.install_or_update()); v = f.installed_version(); print(v); assert v[0]; r = f.check_update(); print(r); assert 'FFmpeg güncel (' in r[2]; r = f.install_or_update(); print(r); assert 'güncellenemedi' not in r; d = f._winget_bin_dirs(); print(d); assert 'essentials' in d[0]"
+          $code = $LASTEXITCODE
+          winget list --name FFmpeg --accept-source-agreements
+          Write-Host "small build result: $code"
+          exit $code
 
       - name: Upload Setup.exe artifact
         uses: actions/upload-artifact@v4
