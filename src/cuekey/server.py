@@ -375,6 +375,60 @@ def _try_native_dialog(kind: Literal["files", "folder"]) -> tuple[bool, list[str
     return bool(result_holder["supported"]), list(result_holder["paths"])
 
 
+class FfmpegUpdateRequest(BaseModel):
+    confirmed: bool = False
+
+
+def _get_ffmpeg_version() -> tuple[bool, str | None, str | None]:
+    """Return (available, version_text, executable_path) for ffmpeg."""
+    import subprocess
+
+    exe = shutil.which("ffmpeg")
+    if not exe:
+        return False, None, None
+    try:
+        proc = subprocess.run(
+            [exe, "-version"],
+            capture_output=True,
+            text=True,
+            timeout=5,
+            check=False,
+        )
+        first_line = (proc.stdout or proc.stderr or "").splitlines()[0].strip() if (proc.stdout or proc.stderr) else ""
+        match = re.search(r"ffmpeg\s+version\s+([^\s]+)", first_line, re.IGNORECASE)
+        return True, (match.group(1) if match else first_line or "bilinmiyor"), exe
+    except Exception:
+        return True, "bilinmiyor", exe
+
+
+def _check_ffmpeg_update_via_winget() -> tuple[bool, str | None, str]:
+    """Read-only check via winget whether a newer Gyan.FFmpeg version exists."""
+    import subprocess
+
+    if shutil.which("winget") is None:
+        return False, None, "Bu sistemde winget bulunamadı; güncellemeyi manuel kontrol edebilirsiniz."
+    try:
+        proc = subprocess.run(
+            ["winget", "list", "--id", "Gyan.FFmpeg", "--exact", "--upgrade-available", "--accept-source-agreements"],
+            capture_output=True,
+            text=True,
+            timeout=20,
+            check=False,
+        )
+        out = (proc.stdout or "") + "\n" + (proc.stderr or "")
+        if "Gyan.FFmpeg" in out:
+            for line in out.splitlines():
+                if "Gyan.FFmpeg" in line:
+                    tokens = line.split()
+                    # Typical winget table ends with: <installed_ver> <available_ver> winget
+                    if len(tokens) >= 3 and tokens[-1].lower() == "winget":
+                        return True, tokens[-2], f"Yeni FFmpeg sürümü mevcut: {tokens[-2]}"
+                    return True, None, "FFmpeg için yeni bir güncelleme mevcut."
+        return False, None, "FFmpeg güncel görünüyor."
+    except Exception as exc:
+        return False, None, f"Güncelleme denetimi yapılamadı: {exc}"
+
+
 def create_app(upload_dir: Path | None = None, use_cache: bool = True) -> FastAPI:
     """Create and configure the CueKey DJ Inspector FastAPI application."""
     app = FastAPI(
@@ -423,13 +477,84 @@ def create_app(upload_dir: Path | None = None, use_cache: bool = True) -> FastAP
 
     @app.get("/api/info")
     def api_info() -> dict[str, Any]:
+        ff_ok, ff_ver, _ = _get_ffmpeg_version()
         return {
             "app": "cuekey",
             "version": __version__,
             "platform": sys.platform,
-            "ffmpeg_available": shutil.which("ffmpeg") is not None,
+            "ffmpeg_available": ff_ok,
+            "ffmpeg_version": ff_ver,
+            "winget_available": shutil.which("winget") is not None,
             "supported_extensions": sorted(SUPPORTED_EXTENSIONS),
         }
+
+    @app.get("/api/ffmpeg/status")
+    def api_ffmpeg_status(check_updates: bool = False) -> dict[str, Any]:
+        ff_ok, ff_ver, ff_path = _get_ffmpeg_version()
+        winget_ok = shutil.which("winget") is not None
+        update_available = False
+        latest_version: str | None = None
+        if not ff_ok:
+            message = "FFmpeg kurulu değil. MP3/M4A desteği için onayınızla winget üzerinden kurulabilir."
+        elif check_updates:
+            update_available, latest_version, message = _check_ffmpeg_update_via_winget()
+        else:
+            message = f"FFmpeg kurulu (sürüm: {ff_ver})."
+        return {
+            "available": ff_ok,
+            "version": ff_ver,
+            "path": ff_path,
+            "winget_available": winget_ok,
+            "update_available": update_available,
+            "latest_version": latest_version,
+            "message": message,
+        }
+
+    @app.post("/api/ffmpeg/update")
+    def api_ffmpeg_update(req: FfmpegUpdateRequest) -> dict[str, Any]:
+        import subprocess
+
+        if not req.confirmed:
+            raise HTTPException(
+                status_code=400,
+                detail="FFmpeg güncellemesi/kurulumu için açık kullanıcı onayı gereklidir (confirmed=true).",
+            )
+        if shutil.which("winget") is None:
+            raise HTTPException(
+                status_code=400,
+                detail="Bu sistemde winget bulunamadı. Manuel kurulum: https://www.gyan.dev/ffmpeg/builds/",
+            )
+        ff_ok, _, _ = _get_ffmpeg_version()
+        action_verb = "upgrade" if ff_ok else "install"
+        cmd = [
+            "winget",
+            action_verb,
+            "--id",
+            "Gyan.FFmpeg",
+            "--exact",
+            "--accept-package-agreements",
+            "--accept-source-agreements",
+        ]
+        try:
+            proc = subprocess.run(cmd, capture_output=True, text=True, timeout=180, check=False)
+            new_ok, new_ver, new_path = _get_ffmpeg_version()
+            if proc.returncode != 0:
+                raise HTTPException(
+                    status_code=500,
+                    detail=f"winget {action_verb} hatası (kod {proc.returncode}).",
+                )
+            return {
+                "ok": True,
+                "action": action_verb,
+                "available": new_ok,
+                "version": new_ver,
+                "path": new_path,
+                "message": f"FFmpeg başarıyla {'güncellendi' if ff_ok else 'kuruldu'} ({new_ver or 'PATH yenilemesi için uygulamayı yeniden başlatın'}).",
+            }
+        except HTTPException:
+            raise
+        except Exception as exc:
+            raise HTTPException(status_code=500, detail=f"FFmpeg işlemi başarısız: {exc}") from exc
 
     @app.get("/api/tracks")
     def api_tracks(notation: KeyNotation = "camelot") -> dict[str, Any]:

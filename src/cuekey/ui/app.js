@@ -1015,6 +1015,66 @@ const CueKey = {
 
   openHelp() { $("help-modal").classList.add("open"); },
   closeHelp() { $("help-modal").classList.remove("open"); },
+
+  openFfmpegModal() {
+    if (isPyWebView()) return;
+    $("ffmpeg-modal").classList.add("open");
+    CueKey.checkFfmpegUpdates(false);
+  },
+  closeFfmpegModal() {
+    $("ffmpeg-modal").classList.remove("open");
+  },
+  async checkFfmpegUpdates(checkRemote = true) {
+    const statusEl = $("ffmpeg-status-text");
+    const detailEl = $("ffmpeg-detail-text");
+    const btn = $("ffmpeg-update-btn");
+    statusEl.textContent = checkRemote ? "Güncellemeler kontrol ediliyor…" : "Sürüm bilgisi alınıyor…";
+    btn.classList.add("hidden");
+    try {
+      const res = await fetch(`/api/ffmpeg/status?check_updates=${checkRemote ? "true" : "false"}`);
+      const data = await res.json();
+      statusEl.textContent = data.message || "FFmpeg durumu okundu.";
+      detailEl.textContent = data.version
+        ? `Mevcut sürüm: ${data.version}${data.winget_available ? " · winget kullanılabilir" : " · winget bulunamadı (manuel güncelleme)"}`
+        : "Onayınız olmadan hiçbir kurulum veya güncelleme yapılmaz.";
+      if (data.winget_available && (!data.available || data.update_available)) {
+        btn.textContent = data.available ? "Onayla ve Güncelle" : "Onayla ve Kur";
+        btn.classList.remove("hidden");
+      }
+      if ($("ffmpeg-btn")) {
+        $("ffmpeg-btn").textContent = data.available ? `FFmpeg ${data.version || "OK"}` : "⚠ FFmpeg Yok";
+      }
+    } catch (err) {
+      statusEl.textContent = `FFmpeg durumu alınamadı: ${err.message}`;
+    }
+  },
+  async confirmFfmpegUpdate() {
+    if (!window.confirm("FFmpeg winget üzerinden güncellensin / kurulsun mu?")) return;
+    const statusEl = $("ffmpeg-status-text");
+    const btn = $("ffmpeg-update-btn");
+    btn.disabled = true;
+    statusEl.textContent = "FFmpeg winget üzerinden işleniyor, lütfen bekleyin…";
+    try {
+      const res = await fetch("/api/ffmpeg/update", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ confirmed: true }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
+      statusEl.textContent = data.message;
+      btn.classList.add("hidden");
+      state.ffmpegAvailable = Boolean(data.available);
+      if ($("ffmpeg-btn")) {
+        $("ffmpeg-btn").textContent = data.available ? `FFmpeg ${data.version || "OK"}` : "⚠ FFmpeg Yok";
+      }
+      setStatus(data.message);
+    } catch (err) {
+      statusEl.textContent = `Hata: ${err.message}`;
+    } finally {
+      btn.disabled = false;
+    }
+  },
 };
 
 window.CueKey = CueKey;

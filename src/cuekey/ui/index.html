@@ -35,6 +35,7 @@
       <button class="btn ghost" onclick="CueKey.openPathModal()" title="Windows klasör veya dosya yolunu kopyalamadan doğrudan kuyruğa ekle">📁 Yerel Yol Ekle</button>
       <button class="btn ghost" onclick="CueKey.exportData('csv')" title="Tabloyu CSV olarak indir">⬇ CSV</button>
       <button class="btn ghost" onclick="CueKey.exportData('json')" title="Tüm analiz detaylarını JSON olarak indir">⬇ JSON</button>
+      <button class="btn ghost" id="ffmpeg-btn" onclick="CueKey.openFfmpegModal()" title="FFmpeg sürümünü kontrol et ve güncelle">FFmpeg</button>
       <button class="btn ghost" onclick="Report.open()" title="Sorun raporu hazırla; göndermeden önce görürsünüz">🐞 Hata Bildir</button>
       <button class="btn ghost help-btn" onclick="CueKey.openHelp()" title="Yardım &amp; DJ Rehberi">?</button>
       <span class="version" id="version"></span>
@@ -145,6 +146,25 @@
           </div>
           <button class="btn ghost" onclick="Silence.close()">Vazgeç</button>
           <button class="btn primary" id="sil-confirm" onclick="Silence.confirm()">✂ Onayla ve Kes</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- FFmpeg Version & Confirmed Update Modal -->
+  <div id="ffmpeg-modal" class="modal-backdrop">
+    <div class="help-card modal-sm">
+      <div class="help-head">
+        <span class="help-title">FFmpeg Sürüm &amp; Güncelleme</span>
+        <button class="help-close" onclick="CueKey.closeFfmpegModal()">✕</button>
+      </div>
+      <div class="help-body">
+        <p id="ffmpeg-status-text">FFmpeg durumu kontrol ediliyor…</p>
+        <p class="dim" id="ffmpeg-detail-text">Onayınız olmadan hiçbir kurulum veya güncelleme yapılmaz.</p>
+        <div class="modal-actions">
+          <button class="btn ghost" onclick="CueKey.checkFfmpegUpdates()">🔄 Güncelleme Kontrol Et</button>
+          <button class="btn primary hidden" id="ffmpeg-update-btn" onclick="CueKey.confirmFfmpegUpdate()">Onayla ve Güncelle</button>
+          <button class="btn ghost" onclick="CueKey.closeFfmpegModal()">Kapat</button>
         </div>
       </div>
     </div>

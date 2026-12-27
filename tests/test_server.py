@@ -107,3 +107,19 @@ def test_one_click_fix_creates_prepared_track(tmp_path: Path) -> None:
     assert fixed_track["id"] != tid
     assert fixed_track["loop"]["is_clean_bar_length"] is True
     assert fixed_track["loop"]["seamless_loop_ok"] is True
+
+
+def test_ffmpeg_status_and_update_requires_confirmation(tmp_path: Path) -> None:
+    client = TestClient(create_app(upload_dir=tmp_path / "uploads", use_cache=False))
+
+    status_res = client.get("/api/ffmpeg/status?check_updates=false")
+    assert status_res.status_code == 200
+    body = status_res.json()
+    assert "available" in body
+    assert "update_available" in body
+    assert "message" in body
+
+    # Without explicit confirmation, update endpoint must reject with 400
+    deny_res = client.post("/api/ffmpeg/update", json={"confirmed": False})
+    assert deny_res.status_code == 400
+
