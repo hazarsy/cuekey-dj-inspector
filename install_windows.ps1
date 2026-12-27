@@ -23,7 +23,7 @@ param(
 
 $ErrorActionPreference = "Stop"
 $AppName = "CueKey DJ Inspector"
-$AppVersion = "0.12.0"
+$AppVersion = "0.12.1"
 $UninstallRegKey = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\CueKeyDJInspector"
 $ScriptRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
 
@@ -187,7 +187,11 @@ if (Test-CommandExists "ffmpeg") {
     Write-Step "[!] FFmpeg bulunamadi (M4A okuma ve 320 CBR donusumu icin onerilir)." "Yellow"
     if ((Test-CommandExists "winget") -and (Prompt-YesNo "FFmpeg winget ile otomatik kurulsun mu?")) {
         Write-Step "[*] FFmpeg kuruluyor..." "Cyan"
-        & winget install --id Gyan.FFmpeg --exact --silent --accept-package-agreements --accept-source-agreements
+        # winget yonetici penceresinden kullaniciya ozel paket kurmayi reddeder.
+        $scope = @()
+        $me = New-Object Security.Principal.WindowsPrincipal([Security.Principal.WindowsIdentity]::GetCurrent())
+        if ($me.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) { $scope = @("--scope", "machine") }
+        & winget install --id Gyan.FFmpeg --exact --source winget --silent --accept-package-agreements --accept-source-agreements @scope
         Write-Log "winget FFmpeg cikis kodu: $LASTEXITCODE"
         Refresh-Path
     }

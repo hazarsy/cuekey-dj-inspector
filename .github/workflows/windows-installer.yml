@@ -70,6 +70,17 @@ jobs:
           Write-Host "Window opened, loaded and closed cleanly"
           exit 0
 
+      # Informative only: depends on winget and a third-party download.
+      - name: FFmpeg install through winget (as administrator)
+        continue-on-error: true
+        shell: pwsh
+        timeout-minutes: 15
+        run: |
+          $py = "$env:RUNNER_TEMP\CueKey DJ Inspector\.venv\Scripts\python.exe"
+          $env:PYTHONUTF8 = "1"
+          & $py -c "from cuekey import ffmpeg_tool as f; print('admin', f.is_elevated(), 'winget', f.winget_available(), 'before', f.installed_version()); print(f.install_or_update()); print('after', f.installed_version()); print(f.check_update())"
+          exit $LASTEXITCODE
+
       - name: Upload Setup.exe artifact
         uses: actions/upload-artifact@v4
         with:

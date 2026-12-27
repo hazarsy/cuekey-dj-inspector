@@ -550,6 +550,11 @@ function setStatus(text) {
   if (text) Report.note(text);
 }
 
+function showFfmpegState(available) {
+  state.ffmpegAvailable = Boolean(available);
+  $("ffmpeg-btn").textContent = available ? "FFmpeg ✓" : "⚠ FFmpeg Yok";
+}
+
 /* Errors go to the status line and to a notice that stays until dismissed. */
 function showError(title, err) {
   $("status").textContent = `${title}: ${err.message}`;
@@ -1041,9 +1046,7 @@ const CueKey = {
         btn.textContent = data.available ? "Onayla ve Güncelle" : "Onayla ve Kur";
         btn.classList.remove("hidden");
       }
-      if ($("ffmpeg-btn")) {
-        $("ffmpeg-btn").textContent = data.available ? `FFmpeg ${data.version || "OK"}` : "⚠ FFmpeg Yok";
-      }
+      showFfmpegState(data.available);
     } catch (err) {
       statusEl.textContent = `FFmpeg durumu alınamadı: ${err.message}`;
     }
@@ -1053,7 +1056,7 @@ const CueKey = {
     const statusEl = $("ffmpeg-status-text");
     const btn = $("ffmpeg-update-btn");
     btn.disabled = true;
-    statusEl.textContent = "FFmpeg winget üzerinden işleniyor, lütfen bekleyin…";
+    statusEl.textContent = "FFmpeg indiriliyor ve kuruluyor. Birkaç dakika sürebilir, CueKey'i kapatmayın…";
     try {
       const res = await fetch("/api/ffmpeg/update", {
         method: "POST",
@@ -1064,13 +1067,11 @@ const CueKey = {
       if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
       statusEl.textContent = data.message;
       btn.classList.add("hidden");
-      state.ffmpegAvailable = Boolean(data.available);
-      if ($("ffmpeg-btn")) {
-        $("ffmpeg-btn").textContent = data.available ? `FFmpeg ${data.version || "OK"}` : "⚠ FFmpeg Yok";
-      }
+      showFfmpegState(data.available);
       setStatus(data.message);
     } catch (err) {
-      statusEl.textContent = `Hata: ${err.message}`;
+      statusEl.textContent = err.message;
+      Report.note(`HATA: FFmpeg | ${err.message}`);
     } finally {
       btn.disabled = false;
     }
@@ -1138,6 +1139,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (e.key === "Escape") {
       CueKey.closeHelp();
       CueKey.closePathModal();
+      CueKey.closeFfmpegModal();
       Silence.close();
     }
   });
@@ -1233,9 +1235,9 @@ document.addEventListener("DOMContentLoaded", async () => {
       if (res.ok) {
         const info = await res.json();
         $("version").textContent = `v${info.version}`;
-        state.ffmpegAvailable = Boolean(info.ffmpeg_available);
+        showFfmpegState(info.ffmpeg_available);
         if (!state.ffmpegAvailable) {
-          setStatus("Not: FFmpeg bulunamadı — WAV/FLAC/OGG tam çalışır; MP3/M4A için 'winget install Gyan.FFmpeg' önerilir.");
+          setStatus("Not: FFmpeg bulunamadı. WAV, FLAC ve MP3 açılır; M4A ve dönüştürme için üstteki FFmpeg düğmesinden kurabilirsiniz.");
         }
       }
     } catch { /* pywebview mode */ }

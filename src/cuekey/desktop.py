@@ -123,7 +123,7 @@ def open_default_browser(url: str) -> None:
 
 def _running_version(port: int) -> str | None:
     try:
-        with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/info", timeout=1.0) as response:
+        with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/info", timeout=3.0) as response:
             info = json.load(response)
         return info["version"] if info.get("app") == "cuekey" else None
     except (OSError, ValueError, KeyError, AttributeError):

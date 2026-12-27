@@ -6,7 +6,15 @@ All notable changes to CueKey are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.12.1] - 2026-12-27
+
+### Added
+- FFmpeg button: shows the installed version, checks for updates and installs or updates through winget after confirmation.
+
 ### Fixed
+- FFmpeg can be installed while CueKey runs as administrator, and a failure explains what to do.
+- "Up to date" is only shown when winget could really check it.
+- Starting CueKey twice no longer opens a second copy when FFmpeg answers slowly.
 - Opening an unreadable or M4A file without FFmpeg now says what is needed instead of "file not found".
 
 ## [0.12.0] - 2026-12-27

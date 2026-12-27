@@ -11,7 +11,7 @@ set "VENV_PY=%~dp0.venv\Scripts\python.exe"
 set "READY=%~dp0.venv\cuekey-ready.txt"
 set "PYTHONHOME="
 set "PYTHONPATH=%~dp0src"
-set "PATH=%PATH%;%LOCALAPPDATA%\Microsoft\WinGet\Links"
+set "PATH=%PATH%;%LOCALAPPDATA%\Microsoft\WinGet\Links;%ProgramFiles%\WinGet\Links"
 
 echo ========================================================
 echo   CueKey DJ Inspector - Windows

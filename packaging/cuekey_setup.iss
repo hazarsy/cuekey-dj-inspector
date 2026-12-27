@@ -3,7 +3,7 @@
 ; winget auto-install option, shortcuts, and built-in Windows Uninstaller).
 
 #define MyAppName "CueKey DJ Inspector"
-#define MyAppVersion "0.12.0"
+#define MyAppVersion "0.12.1"
 #define MyAppPublisher "hazarsy (forked from Supercarlillos/cuekey)"
 #define MyAppURL "https://github.com/hazarsy/cuekey-dj-inspector"
 #define MyAppExeName "start_windows.bat"
