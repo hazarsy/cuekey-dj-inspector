@@ -95,3 +95,11 @@ def test_review_then_confirm_over_http(track: Path, tmp_path: Path) -> None:
     assert Path(done.json()["output_path"]).exists()
     assert client.post("/api/trim", json={"track_id": tid}).status_code == 422
     assert client.get("/api/silence/nope").status_code == 404
+
+
+def test_missing_ffmpeg_is_explained(tmp_path: Path, monkeypatch) -> None:
+    path = tmp_path / "song.m4a"
+    path.write_bytes(b"not decodable by libsndfile")
+    monkeypatch.setattr("cuekey.silence.shutil.which", lambda _name: None)
+    with pytest.raises(RuntimeError, match="FFmpeg"):
+        inspect_silence(path)

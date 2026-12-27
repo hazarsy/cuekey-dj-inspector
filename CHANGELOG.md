@@ -6,6 +6,9 @@ All notable changes to CueKey are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+- Opening an unreadable or M4A file without FFmpeg now says what is needed instead of "file not found".
+
 ## [0.12.0] - 2026-12-27
 
 ### Added

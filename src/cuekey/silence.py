@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import io
 import math
+import shutil
 import subprocess
 import tempfile
 from pathlib import Path
@@ -37,6 +38,11 @@ def decode_with_ffmpeg(path: Path, codec: str = "pcm_f32le") -> tuple[np.ndarray
     A directory is used instead of NamedTemporaryFile because Windows refuses
     to let ffmpeg write to a file that Python still holds open.
     """
+    if shutil.which("ffmpeg") is None:
+        raise RuntimeError(
+            "dosya doğrudan okunamadı. M4A/AAC için FFmpeg gerekir (winget install Gyan.FFmpeg); "
+            "WAV, FLAC veya MP3 ise dosya bozuk olabilir."
+        )
     with tempfile.TemporaryDirectory() as tmp:
         target = Path(tmp) / "decoded.wav"
         subprocess.run(
