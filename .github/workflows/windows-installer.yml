@@ -82,6 +82,19 @@ jobs:
           & $py -c "from cuekey import ffmpeg_tool as f; f.refresh_path(); print('admin', f.is_elevated(), 'before', f.installed_version()); print(f.check_update()); print(f.install_or_update()); r = f.check_update(); print(r); assert 'FFmpeg güncel (' in r[2]"
           exit $LASTEXITCODE
 
+      - name: FFmpeg small build, stale PATH and second install
+        continue-on-error: true
+        shell: pwsh
+        timeout-minutes: 15
+        run: |
+          $py = "$env:RUNNER_TEMP\CueKey DJ Inspector\.venv\Scripts\python.exe"
+          $env:PYTHONUTF8 = "1"
+          winget uninstall --id Gyan.FFmpeg --exact --silent --disable-interactivity --accept-source-agreements | Select-Object -Last 1
+          winget list --name FFmpeg --accept-source-agreements
+          $env:Path = "$env:SystemRoot\System32;$env:LOCALAPPDATA\Microsoft\WindowsApps"
+          & $py -c "from cuekey import ffmpeg_tool as f; print(f.install_or_update()); v = f.installed_version(); print(v); assert v[0]; r = f.check_update(); print(r); assert 'FFmpeg güncel (' in r[2]; r = f.install_or_update(); print(r); assert 'güncellenemedi' not in r; print(f._winget_bin_dirs())"
+          exit $LASTEXITCODE
+
       - name: Upload Setup.exe artifact
         uses: actions/upload-artifact@v4
         with:

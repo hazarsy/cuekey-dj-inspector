@@ -34,6 +34,7 @@ from pydantic import BaseModel, Field
 from cuekey import __version__
 from cuekey.analysis.loop_check import analyze_loop
 from cuekey import ffmpeg_tool, report
+from cuekey.guard import LocalOnly
 from cuekey.analyzer import (
     _default_log_dir,
     _isolate_numba_cache,
@@ -379,13 +380,18 @@ class FfmpegUpdateRequest(BaseModel):
     confirmed: bool = False
 
 
-def create_app(upload_dir: Path | None = None, use_cache: bool = True) -> FastAPI:
+def create_app(
+    upload_dir: Path | None = None, use_cache: bool = True, extra_hosts: tuple[str, ...] = ()
+) -> FastAPI:
     """Create and configure the CueKey DJ Inspector FastAPI application."""
     app = FastAPI(
         title="CueKey DJ Inspector",
         version=__version__,
         description="Local DJ Track & Loop Inspector API",
     )
+    app.add_middleware(LocalOnly, extra_hosts=extra_hosts)
+    # FFmpeg installed by winget may not be on this process's PATH yet.
+    ffmpeg_tool.refresh_path()
     state = ServerState(upload_dir=upload_dir, use_cache=use_cache)
     app.state.cuekey = state
     presence = Presence()
@@ -895,7 +901,7 @@ def run_server(host: str = "127.0.0.1", port: int = 8765, open_browser: bool = T
 
     # The classic Windows console prints ANSI colour codes as garbage.
     uvicorn.run(
-        create_app(),
+        create_app(extra_hosts=(host,)),
         host=host,
         port=port,
         log_level="info",

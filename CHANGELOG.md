@@ -6,6 +6,18 @@ All notable changes to CueKey are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.12.2] - 2026-12-27
+
+### Changed
+- A new FFmpeg install downloads the smaller "essentials" build. An existing full build is kept.
+
+### Fixed
+- One stray reading in a fill or breakdown no longer reports tempo drift or shifts the BPM.
+- FFmpeg installed by winget is found before the computer has been restarted, and "already installed" is no longer shown as a failure.
+
+### Security
+- The local server refuses requests that do not come from CueKey's own page.
+
 ## [0.12.1] - 2026-12-27
 
 ### Added

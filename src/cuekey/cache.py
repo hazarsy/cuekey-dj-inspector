@@ -30,7 +30,7 @@ from cuekey.models import (
 
 # Bump when detection algorithms or payload fields change.
 # 5: DJ Inspector extended metrics (drift, loop, structure/vocal, quality, Turkish coaching feedback)
-ANALYSIS_VERSION = 6
+ANALYSIS_VERSION = 7
 
 
 def default_cache_dir() -> Path:

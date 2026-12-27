@@ -85,14 +85,14 @@ def test_report_contains_the_cause_but_not_the_track(tmp_path: Path, monkeypatch
     log_file = tmp_path / "cuekey.log"
     log_file.write_text("ValueError in Secret Track.wav\n", encoding="utf-8")
     monkeypatch.setattr("cuekey.server.log_path", lambda: log_file)
-    client = TestClient(create_app(upload_dir=tmp_path / "up", use_cache=False))
+    client = TestClient(create_app(upload_dir=tmp_path / "up", use_cache=False), base_url="http://127.0.0.1")
     client.post("/api/upload", files=[("files", ("Secret Track.wav", b"broken", "audio/wav"))])
     text = client.post("/api/report", json={"events": ["Analiz: Secret Track.wav"]}).json()["text"]
     assert "ValueError in" in text and "Secret" not in text
 
 
 def test_handled_errors_are_logged_with_their_cause(tmp_path: Path, caplog) -> None:
-    client = TestClient(create_app(upload_dir=tmp_path / "up", use_cache=False))
+    client = TestClient(create_app(upload_dir=tmp_path / "up", use_cache=False), base_url="http://127.0.0.1")
     track = client.post("/api/upload", files=[("files", ("x.wav", b"broken", "audio/wav"))]).json()["tracks"][0]
     assert client.get(f"/api/silence/{track['id']}").status_code == 422
     assert any(record.exc_info for record in caplog.records)

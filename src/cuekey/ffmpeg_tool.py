@@ -10,9 +10,13 @@ import subprocess
 import sys
 import threading
 
-PACKAGE = "Gyan.FFmpeg"
+# New installs get the small build: it reads M4A and writes 320 kbps MP3, which is
+# all CueKey needs. An existing full build is kept and updated as it is.
+PACKAGE = "Gyan.FFmpeg.Essentials"
+PACKAGES = (PACKAGE, "Gyan.FFmpeg")
 MANUAL_COMMAND = f"winget install {PACKAGE}"
-_SOURCE = ["--id", PACKAGE, "--exact", "--source", "winget", "--accept-source-agreements"]
+# "No newer version" and "already installed": the package is there.
+_ALREADY_INSTALLED = (0x8A15002B, 0x8A150061)
 _NOT_FOUND = 0x8A150014  # APPINSTALLER_CLI_ERROR_NO_APPLICATIONS_FOUND
 _QUERY_TIMEOUT = 30
 _INSTALL_TIMEOUT = 30 * 60  # a large download on a slow connection
@@ -47,6 +51,26 @@ def is_elevated() -> bool:
     return bool(ctypes.windll.shell32.IsUserAnAdmin())
 
 
+def _source(package: str) -> list[str]:
+    return ["--id", package, "--exact", "--source", "winget", "--accept-source-agreements"]
+
+
+def _winget_bin_dirs() -> list[str]:
+    """FFmpeg folders that winget unpacked, newest first.
+
+    Used when the new PATH has not reached this process yet: Windows may only
+    hand it to programs after the user signs in again.
+    """
+    found: list[Path] = []
+    for variable, relative in (("LOCALAPPDATA", r"Microsoft\WinGet\Packages"), ("ProgramFiles", r"WinGet\Packages")):
+        base = os.environ.get(variable)
+        if base:
+            root = Path(base, *relative.split("\\"))
+            found += root.glob("Gyan.FFmpeg*/*/bin/ffmpeg.exe")
+    found.sort(key=lambda exe: _version_key(exe.parent.parent.name), reverse=True)
+    return [str(exe.parent) for exe in found]
+
+
 def refresh_path() -> None:
     """Make a fresh winget install visible without restarting the program."""
     if sys.platform != "win32":
@@ -66,6 +90,7 @@ def refresh_path() -> None:
     for variable, relative in (("ProgramFiles", r"WinGet\Links"), ("LOCALAPPDATA", r"Microsoft\WinGet\Links")):
         if os.environ.get(variable):
             found.append(str(Path(os.environ[variable]) / relative))
+    found += _winget_bin_dirs()
     current = os.environ.get("PATH", "").split(os.pathsep)
     known = {entry.rstrip("\\").lower() for entry in current}
     for entry in found:
@@ -82,6 +107,9 @@ def winget_available() -> bool:
 def installed_version() -> tuple[str | None, str | None]:
     """(version, path); both None when FFmpeg is not installed."""
     exe = shutil.which("ffmpeg")
+    if not exe:
+        refresh_path()
+        exe = shutil.which("ffmpeg")
     if not exe:
         return None, None
     try:
@@ -102,30 +130,42 @@ def check_update() -> tuple[bool, str | None, str]:
     if not winget_available():
         return False, None, "Bu sistemde winget yok, güncelleme denetlenemiyor."
     try:
-        code, output = _run(["winget", "search", *_SOURCE], _QUERY_TIMEOUT)
-        latest = _listed_version(output)
-        if code != 0 or latest is None:
+        package, installed, code = _installed_package()
+        if code not in (0, _NOT_FOUND):
             return False, None, unknown
-        # By name: winget does not find this installed package by its --id.
-        code, output = _run(["winget", "list", "--name", "FFmpeg", "--accept-source-agreements"], _QUERY_TIMEOUT)
+        if package is None:
+            return False, None, "Bu FFmpeg winget ile kurulmamış, güncel olup olmadığı buradan anlaşılamıyor."
+        code, output = _run(["winget", "search", *_source(package)], _QUERY_TIMEOUT)
     except (OSError, subprocess.SubprocessError):
         return False, None, unknown
-    if code not in (0, _NOT_FOUND):
+    latest = _listed_version(output, package)
+    if code != 0 or latest is None:
         return False, None, unknown
-    installed = _listed_version(output)
-    if installed is None:
-        return False, None, "Bu FFmpeg winget ile kurulmamış, güncel olup olmadığı buradan anlaşılamıyor."
     if _version_key(latest) > _version_key(installed):
         return True, latest, f"Yeni FFmpeg sürümü var: {latest} (kurulu olan {installed})."
     return False, None, f"FFmpeg güncel ({installed})."
 
 
-def _listed_version(output: str) -> str | None:
+def _installed_package() -> tuple[str | None, str | None, int]:
+    """(package id, version, winget exit code) of the Gyan build winget manages."""
+    # By name: winget does not find this installed package by its --id.
+    code, output = _run(["winget", "list", "--name", "FFmpeg", "--accept-source-agreements"], _QUERY_TIMEOUT)
+    rows = {package: _listed_version(output, package) for package in PACKAGES}
+    installed = [package for package in PACKAGES if rows[package]]
+    if not installed:
+        return None, None, code
+    # With both builds installed, pick the one that is actually being run.
+    exe = os.path.realpath(shutil.which("ffmpeg") or "")
+    package = next((name for name in installed if f"{name}_" in exe), installed[-1])
+    return package, rows[package], code
+
+
+def _listed_version(output: str, package: str) -> str | None:
     """Version column of the exact package in a winget table."""
     for line in output.splitlines():
         columns = line.split()
-        if PACKAGE in columns[:-1]:
-            return columns[columns.index(PACKAGE) + 1]
+        if package in columns[:-1]:
+            return columns[columns.index(package) + 1]
     return None
 
 
@@ -147,9 +187,15 @@ def install_or_update() -> str:
         raise FfmpegError("FFmpeg kurulumu zaten sürüyor, bitmesini bekleyin.")
     try:
         updating = installed_version()[0] is not None
+        package = PACKAGE
+        if updating:
+            try:
+                package = _installed_package()[0] or PACKAGE
+            except (OSError, subprocess.SubprocessError):
+                pass
         # "install" also replaces an older version; "upgrade" looks the package up
         # by --id among the installed ones and does not find it.
-        command = ["winget", "install", *_SOURCE, "--silent"]
+        command = ["winget", "install", *_source(package), "--silent"]
         command += ["--accept-package-agreements", "--disable-interactivity"]
         elevated = is_elevated()
         if elevated:
@@ -162,6 +208,11 @@ def install_or_update() -> str:
         except OSError as exc:
             raise FfmpegError(f"winget çalıştırılamadı: {exc}") from exc
         refresh_path()
+        if code in _ALREADY_INSTALLED:
+            version = installed_version()[0]
+            if version is None:
+                return "FFmpeg zaten kurulu. Görünmesi için bilgisayarı yeniden başlatın."
+            return f"FFmpeg zaten kurulu: {version}"
         if code != 0:
             reason = "CueKey yönetici olarak çalıştığı için winget izin vermemiş olabilir. " if elevated else ""
             raise FfmpegError(

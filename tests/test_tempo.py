@@ -115,3 +115,16 @@ def test_lone_misreadings_do_not_count_as_drift() -> None:
 def test_sustained_tempo_change_is_kept() -> None:
     bpms = [120.0, 120.1, 120.0, 132.0, 132.1, 131.9]
     assert _supported_windows(bpms) == bpms
+
+
+def test_lone_spike_between_agreeing_windows_is_dropped() -> None:
+    assert _supported_windows([153.35, 155.69, 153.1, 152.98, 153.09, 152.95]) == [153.35, 153.1, 152.98, 153.09, 152.95]
+    # Also at the end of a track.
+    assert _supported_windows([153.5, 153.4, 153.5, 153.36, 152.53]) == [153.5, 153.4, 153.5, 153.36]
+
+
+def test_real_change_and_slide_are_kept() -> None:
+    step = [150.0, 150.0, 150.0, 152.0, 152.0, 152.0]
+    slide = [150.0, 150.4, 150.8, 151.2, 151.6, 152.0]
+    assert _supported_windows(step) == step
+    assert _supported_windows(slide) == slide

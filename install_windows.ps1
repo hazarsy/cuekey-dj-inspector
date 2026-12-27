@@ -23,7 +23,7 @@ param(
 
 $ErrorActionPreference = "Stop"
 $AppName = "CueKey DJ Inspector"
-$AppVersion = "0.12.1"
+$AppVersion = "0.12.2"
 $UninstallRegKey = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\CueKeyDJInspector"
 $ScriptRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
 
@@ -35,6 +35,18 @@ function Refresh-Path {
 
 function Test-CommandExists([string]$Name) {
     return [bool](Get-Command $Name -ErrorAction SilentlyContinue)
+}
+
+# PATH bu surece henuz ulasmamis olabilir; winget'in actigi klasorlere de bakilir.
+function Find-Ffmpeg {
+    if (Test-CommandExists "ffmpeg") { return $true }
+    Refresh-Path
+    foreach ($base in "$env:LOCALAPPDATA\Microsoft\WinGet", "$env:ProgramFiles\WinGet") {
+        $env:Path = "$env:Path;$base\Links"
+        $exe = Get-Item -Path "$base\Packages\Gyan.FFmpeg*\*\bin\ffmpeg.exe" -ErrorAction SilentlyContinue | Select-Object -First 1
+        if ($exe) { $env:Path = "$env:Path;$($exe.DirectoryName)" }
+    }
+    return (Test-CommandExists "ffmpeg")
 }
 
 function Write-Log([string]$Line) {
@@ -181,7 +193,7 @@ if (-not $py) {
 Write-Step "[OK] Python $($py.Version): $($py.Exe)" "Green"
 
 # 3. FFmpeg kontrolu (istege bagli; eksikse kurulum yine de tamamlanir)
-if (Test-CommandExists "ffmpeg") {
+if (Find-Ffmpeg) {
     Write-Step "[OK] FFmpeg bulundu." "Green"
 } elseif (-not $SkipFfmpeg) {
     Write-Step "[!] FFmpeg bulunamadi (M4A okuma ve 320 CBR donusumu icin onerilir)." "Yellow"
@@ -191,7 +203,7 @@ if (Test-CommandExists "ffmpeg") {
         $scope = @()
         $me = New-Object Security.Principal.WindowsPrincipal([Security.Principal.WindowsIdentity]::GetCurrent())
         if ($me.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) { $scope = @("--scope", "machine") }
-        & winget install --id Gyan.FFmpeg --exact --source winget --silent --accept-package-agreements --accept-source-agreements @scope
+        & winget install --id Gyan.FFmpeg.Essentials --exact --source winget --silent --accept-package-agreements --accept-source-agreements @scope
         Write-Log "winget FFmpeg cikis kodu: $LASTEXITCODE"
         Refresh-Path
     }

@@ -385,7 +385,31 @@ def _supported_windows(bpms: list[float], tolerance: float = 0.03) -> list[float
         for i, value in enumerate(bpms)
         if any(abs(value - other) <= tolerance * value for other in bpms[max(0, i - 1):i] + bpms[i + 1:i + 2])
     ]
-    return kept if len(kept) * 2 >= len(bpms) else bpms
+    if len(kept) * 2 < len(bpms):
+        return bpms
+    return _without_lone_spikes(kept)
+
+
+def _without_lone_spikes(bpms: list[float], tolerance: float = 0.004) -> list[float]:
+    """Drop a single window that jumps away while both sides of it agree.
+
+    A fill or a breakdown shifts one window by a beat or two per minute. A real
+    tempo change or a steady slide does not return to the old value at once.
+    """
+    if len(bpms) < 5:
+        return bpms
+    kept = []
+    for i, value in enumerate(bpms):
+        # The two nearest windows on each side (more on one side at the edges).
+        around = bpms[max(0, i - 2):i] + bpms[i + 1:i + 3]
+        level = float(np.median(around))
+        lone = abs(value - level) > tolerance * level and all(
+            abs(other - level) <= tolerance * level
+            for other in bpms[max(0, i - 1):i] + bpms[i + 1:i + 2]
+        )
+        if not lone:
+            kept.append(value)
+    return kept
 
 
 def _compute_tempo_drift(

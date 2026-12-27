@@ -82,7 +82,7 @@ def test_tags_are_kept_but_cue_blobs_are_dropped(track: Path, tmp_path: Path) ->
 
 
 def test_review_then_confirm_over_http(track: Path, tmp_path: Path) -> None:
-    client = TestClient(create_app(upload_dir=tmp_path / "uploads", use_cache=False))
+    client = TestClient(create_app(upload_dir=tmp_path / "uploads", use_cache=False), base_url="http://127.0.0.1")
     with track.open("rb") as handle:
         tid = client.post("/api/upload", files=[("files", ("a.wav", handle, "audio/wav"))]).json()["tracks"][0]["id"]
     found = client.get(f"/api/silence/{tid}").json()["strict"]

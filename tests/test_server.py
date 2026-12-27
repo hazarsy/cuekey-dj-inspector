@@ -26,7 +26,7 @@ def _make_wav_bytes(bpm: float = 124.0, duration_s: float = 8.0, lead_silence_s:
 
 
 def test_root_ui_and_info_endpoint(tmp_path: Path) -> None:
-    client = TestClient(create_app(upload_dir=tmp_path / "uploads", use_cache=False))
+    client = TestClient(create_app(upload_dir=tmp_path / "uploads", use_cache=False), base_url="http://127.0.0.1")
 
     ui_res = client.get("/")
     assert ui_res.status_code == 200
@@ -40,7 +40,7 @@ def test_root_ui_and_info_endpoint(tmp_path: Path) -> None:
 
 
 def test_upload_analyze_override_bpm_and_stream(tmp_path: Path) -> None:
-    client = TestClient(create_app(upload_dir=tmp_path / "uploads", use_cache=False))
+    client = TestClient(create_app(upload_dir=tmp_path / "uploads", use_cache=False), base_url="http://127.0.0.1")
 
     wav_bytes = _make_wav_bytes(bpm=120.0, duration_s=8.0)
     up_res = client.post(
@@ -83,7 +83,7 @@ def test_upload_analyze_override_bpm_and_stream(tmp_path: Path) -> None:
 
 
 def test_one_click_fix_creates_prepared_track(tmp_path: Path) -> None:
-    client = TestClient(create_app(upload_dir=tmp_path / "uploads", use_cache=False))
+    client = TestClient(create_app(upload_dir=tmp_path / "uploads", use_cache=False), base_url="http://127.0.0.1")
 
     # Track with 0.55s leading silence and sloppy 8.28s loop length at 120 BPM
     wav_bytes = _make_wav_bytes(bpm=120.0, duration_s=8.28, lead_silence_s=0.55)
@@ -110,7 +110,7 @@ def test_one_click_fix_creates_prepared_track(tmp_path: Path) -> None:
 
 
 def test_ffmpeg_status_and_update_requires_confirmation(tmp_path: Path) -> None:
-    client = TestClient(create_app(upload_dir=tmp_path / "uploads", use_cache=False))
+    client = TestClient(create_app(upload_dir=tmp_path / "uploads", use_cache=False), base_url="http://127.0.0.1")
 
     status_res = client.get("/api/ffmpeg/status?check_updates=false")
     assert status_res.status_code == 200
